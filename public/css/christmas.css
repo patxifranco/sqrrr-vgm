@@ -1,0 +1,44 @@
+html.christmas body {
+  background-image: url('../christmas/bliss.jpg');
+}
+
+#xmas-snow {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 30001;
+  pointer-events: none;
+}
+
+html.christmas .screen-container > .window::before,
+html.christmas .vgm-stage > .window::before {
+  content: '';
+  display: block;
+  position: relative;
+  z-index: 6;
+  height: 28px;
+  margin: -17px -7px -11px;
+  border-style: solid;
+  border-width: 0 30px;
+  border-image: url('../christmas/snow-cap.svg') 0 30 fill / 0 30px round;
+  pointer-events: none;
+}
+
+html.christmas .vgm-stage > .window::before {
+  height: 36px;
+  margin: -22px -9px -14px;
+  border-width: 0 39px;
+  border-image-width: 0 39px;
+}
+
+@keyframes xmas-hit {
+  0%, 100% { transform: none; }
+  20% { transform: translate(-3px, 1px) rotate(-7deg); }
+  45% { transform: translate(3px, -1px) rotate(6deg); }
+  70% { transform: translate(-2px, 0) rotate(-3deg); }
+}
+
+html.christmas .xmas-hit {
+  animation: xmas-hit 0.35s ease-out;
+}

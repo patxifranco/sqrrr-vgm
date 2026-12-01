@@ -497,6 +497,23 @@ function setupHandlers(io, socket, context) {
     socket.to(room).volatile.emit('vgmCursor', { username, x: +pos.x || 0, y: +pos.y || 0 });
   });
 
+  socket.on('vgmSnow', (data) => {
+    const room = getCurrentRoom();
+    const username = getLoggedInUsername();
+    if (!room || !username || !data) return;
+    socket.to(room).volatile.emit('vgmSnow', { username, r: Math.max(0, Math.min(40, +data.r || 0)) });
+  });
+
+  let lastSnowThrow = 0;
+  socket.on('vgmSnowThrow', (data) => {
+    const room = getCurrentRoom();
+    const username = getLoggedInUsername();
+    if (!room || !username || !data || Date.now() - lastSnowThrow < 300) return;
+    lastSnowThrow = Date.now();
+    const within = (v, limit) => Math.max(-limit, Math.min(limit, +v || 0));
+    socket.to(room).emit('vgmSnowThrow', { username, x: within(data.x, 4000), y: within(data.y, 4000), vx: within(data.vx, 3000), vy: within(data.vy, 3000), r: Math.max(4, Math.min(40, +data.r || 0)) });
+  });
+
   socket.on('joinVGM', () => {
     const loggedInUsername = getLoggedInUsername();
     if (!loggedInUsername) {

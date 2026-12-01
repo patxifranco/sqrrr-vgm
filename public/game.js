@@ -47,13 +47,14 @@ function showPenaltyPopup(data) {
 const log = logger.scope('VGM');
 
 audioManager.preload('notify', 'windows_xp_notify.mp3');
-audioManager.preload('logon', 'windows_xp_logon.mp3');
+const christmas = document.documentElement.classList.contains('christmas');
+audioManager.preload('logon', christmas ? 'christmas/logon.mp3' : 'windows_xp_logon.mp3');
 audioManager.preload('logoff', 'windows_xp_logoff.mp3');
-audioManager.preload('supersonic', 'supersonic.mp3');
+audioManager.preload('supersonic', christmas ? 'christmas/supersonic.mp3' : 'supersonic.mp3');
 audioManager.preload('nudge', 'msn_nudge_sound.mp3');
 audioManager.preload('correct', 'correct.mp3');
 audioManager.preload('close', 'close.mp3');
-audioManager.preload('empezar', 'empezar.mp3');
+audioManager.preload('empezar', christmas ? 'christmas/start.mp3' : 'empezar.mp3');
 
 function playNotifySound() {
   audioManager.play('notify', { volume: 0.6 });
