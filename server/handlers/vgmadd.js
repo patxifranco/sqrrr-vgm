@@ -62,6 +62,24 @@ function ffmpegClip(url, start, out) {
   });
 }
 
+const thumbs = new Map();
+function coverThumb(url) {
+  if (!thumbs.has(url)) {
+    thumbs.set(url, new Promise(resolve => {
+      const p = spawn(FFMPEG, ['-loglevel', 'error', '-i', url, '-vf', "crop='min(iw,ih)':'min(iw,ih)',scale=32:32:flags=area", '-frames:v', '1', '-f', 'image2pipe', '-c:v', 'png', 'pipe:1']);
+      const chunks = [];
+      const timer = setTimeout(() => p.kill('SIGKILL'), 10000);
+      p.stdout.on('data', d => chunks.push(d));
+      p.on('error', () => { clearTimeout(timer); resolve(null); });
+      p.on('close', code => { clearTimeout(timer); resolve(code === 0 && chunks.length ? Buffer.concat(chunks).toString('base64') : null); });
+    }).then(data => {
+      if (!data) thumbs.delete(url);
+      return data;
+    }));
+  }
+  return thumbs.get(url);
+}
+
 const sessions = new Map();
 const FIELD_RE = /^(game|song|alias:[a-z]\d{1,16})$/;
 
@@ -260,7 +278,7 @@ function setupHandlers(io, socket, { getLoggedInUsername, getUser, songs, addedS
   });
 }
 
-module.exports = { setupHandlers, ffmpegClip, deriveGame, deriveSongs, CLIP };
+module.exports = { setupHandlers, ffmpegClip, coverThumb, deriveGame, deriveSongs, CLIP };
 
 if (require.main === module) {
   const [url, start] = process.argv.slice(2);

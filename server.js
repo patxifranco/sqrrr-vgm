@@ -517,17 +517,25 @@ function addToChatHistory(roomCode, message) {
     ...message
   });
   if (chatHistory.length > 10000) {
-    chatHistory = chatHistory.slice(-10000);
+    chatHistory.splice(0, chatHistory.length - 10000);
   }
   saveChatHistory();
 }
 
-function clearChatHistoryForRoom(roomCode) {
-  const before = chatHistory.length;
-  chatHistory = chatHistory.filter(msg => msg.roomCode !== roomCode);
-  const cleared = before - chatHistory.length;
-  if (cleared > 0) {
+function dropFromChatHistory(drop) {
+  const kept = chatHistory.filter(msg => !drop(msg));
+  const dropped = chatHistory.length - kept.length;
+  if (dropped > 0) {
+    chatHistory.length = 0;
+    chatHistory.push(...kept);
     saveChatHistory();
+  }
+  return dropped;
+}
+
+function clearChatHistoryForRoom(roomCode) {
+  const cleared = dropFromChatHistory(msg => msg.roomCode === roomCode);
+  if (cleared > 0) {
     console.log(`Cleared ${cleared} chat messages for room ${roomCode}`);
   }
 }
@@ -651,6 +659,7 @@ io.on('connection', (socket) => {
     saveRecord,
     addToChatHistory,
     clearChatHistoryForRoom,
+    removeFromChatHistory: (id) => dropFromChatHistory(msg => msg.id === id),
     getRandomSong,
     generateAudioToken,
     saveSongs

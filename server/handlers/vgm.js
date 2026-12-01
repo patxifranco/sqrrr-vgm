@@ -35,9 +35,13 @@ function mangle(text, mode) {
   }
 }
 
+const sent = new Map();
 function chatPayload(player, message, extra = {}) {
   const fs = player.fontSettings || {};
-  return { sender: player.name, message: mangle(message, fs.mode), profilePicture: player.profilePicture, fontSettings: fs, streak: player.streak || 0, bet: (player.bet || 0) > 0, ...extra };
+  const id = crypto.randomBytes(6).toString('hex');
+  sent.set(id, { by: player.username, file: /^\/uploads\/[a-f0-9]+\.jpg$/.test(extra.img || '') ? path.basename(extra.img) : null });
+  if (sent.size > 500) sent.delete(sent.keys().next().value);
+  return { id, sender: player.name, message: mangle(message, fs.mode), profilePicture: player.profilePicture, fontSettings: fs, streak: player.streak || 0, bet: (player.bet || 0) > 0, ...extra };
 }
 const SCORE_EXPIRY_MS = 12 * 60 * 60 * 1000;
 
@@ -198,6 +202,23 @@ function createLobby(roomCode) {
 
 const { COLORS, DEFAULT_COLOR, ytFirstVideo } = require('./tierlist');
 const discord = require('../discord');
+const { coverThumb } = require('./vgmadd');
+const gameInfo = require('../gameinfo');
+const recordTime = (records, song) => ((song && records && records[`${song.game} - ${song.song}`]) || {}).time ?? null;
+async function sendCover(roomCode, lobby, song, saveSongs) {
+  if (!song.cover) {
+    const id = await ytFirstVideo(`${song.game} ${song.song} ost`).catch(() => null);
+    if (id) {
+      song.cover = `https://i.ytimg.com/vi/${id}/mqdefault.jpg`;
+      if (saveSongs) saveSongs();
+    }
+  }
+  if (!song.cover) return;
+  const thumb = await coverThumb(song.cover);
+  if (!thumb || lobby.currentSong !== song || !lobby.roundActive) return;
+  lobby.coverThumb = thumb;
+  _io.to(roomCode).emit('roundCover', { thumb });
+}
 function getPlayerList(lobbies, roomCode) {
   const lobby = lobbies[roomCode];
   if (!lobby) return [];
@@ -286,6 +307,8 @@ function endRound(roomCode, context) {
   _io.to(roomCode).emit('roundEnd', {
     correctGame: gameName,
     correctSong: songName,
+    cover: lobby.currentSong.cover || '',
+    info: gameInfo.get(gameName),
     players: getPlayerList(lobbies, roomCode),
     serverTime: Date.now()
   });
@@ -390,18 +413,11 @@ function startAutoPlayCountdown(roomCode, context) {
 }
 
 function startNextRound(roomCode, context) {
-  const { lobbies, getRandomSong, generateAudioToken, saveSongs } = context;
+  const { lobbies, records, getRandomSong, generateAudioToken, saveSongs } = context;
   const lobby = lobbies[roomCode];
   if (!lobby || Object.keys(lobby.players).length === 0) return;
 
   const song = getRandomSong(lobby.recentSongs);
-  if (song && !song.cover) {
-    ytFirstVideo(`${song.game} ${song.song} ost`).then(id => {
-      if (!id) return;
-      song.cover = `https://i.ytimg.com/vi/${id}/mqdefault.jpg`;
-      if (saveSongs) saveSongs();
-    }).catch(() => {});
-  }
   if (!song) {
     lobby.autoPlayActive = false;
     _io.to(roomCode).emit('sqrrrMessage', { message: 'No hay canciones en el VGM. Añade alguna con "Añadir canción".', isBold: true });
@@ -431,15 +447,19 @@ function startNextRound(roomCode, context) {
   lobby.extendVotes = new Set();
   lobby.isExtended = false;
   lobby.currentSong = song;
+  lobby.coverThumb = null;
   lobby.currentAudioToken = generateAudioToken(song.file);
   lobby.roundStartTime = Date.now();
   lobby.roundActive = true;
   lobby.roundNumber++;
+  sendCover(roomCode, lobby, song, saveSongs).catch(() => {});
+  gameInfo.fetchInfo(song.game, song.aliases);
 
   _io.to(roomCode).emit('roundStart', {
     roundNumber: lobby.roundNumber,
     audioToken: lobby.currentAudioToken,
     duration: lobby.roundDuration,
+    recordTime: recordTime(records, song),
     serverTime: Date.now(),
     roundStartTime: lobby.roundStartTime
   });
@@ -469,6 +489,7 @@ function setupHandlers(io, socket, context) {
     saveRecord,
     addToChatHistory,
     clearChatHistoryForRoom,
+    removeFromChatHistory,
     getRandomSong,
     generateAudioToken
   } = context;
@@ -537,6 +558,8 @@ function setupHandlers(io, socket, context) {
       currentAudioToken: lobby.currentAudioToken || null,
       roundStartTime: lobby.roundStartTime,
       roundDuration: lobby.roundDuration,
+      recordTime: lobby.roundActive ? recordTime(records, lobby.currentSong) : null,
+      coverThumb: lobby.roundActive ? lobby.coverThumb || null : null,
       serverTime: Date.now()
     });
 
@@ -803,12 +826,14 @@ function setupHandlers(io, socket, context) {
             socket.emit('gameChatMessage', chatPayload(player, guess));
             socket.emit('closeGuess', { guess: guess, type: 'game', percentage: closePercentage, hint: closeHint(guess, song.game) });
           } else {
+            const payload = chatPayload(player, guess);
             addToChatHistory(currentRoom, {
+              id: payload.id,
               sender: player.name,
               message: guess,
               type: 'guess'
             });
-            io.to(currentRoom).emit('gameChatMessage', chatPayload(player, guess));
+            io.to(currentRoom).emit('gameChatMessage', payload);
             socket.emit('guessResult', { correct: false, type: 'game' });
           }
         }
@@ -949,6 +974,16 @@ function setupHandlers(io, socket, context) {
     });
 
     io.to(currentRoom).emit('gameChatMessage', chatPayload(player, message));
+  });
+
+  socket.on('deleteMessage', (id) => {
+    const currentRoom = getCurrentRoom();
+    const msg = sent.get(id);
+    if (!currentRoom || !msg || msg.by !== getLoggedInUsername()) return;
+    sent.delete(id);
+    if (msg.file) fs.unlink(path.join(UPLOADS, msg.file), () => {});
+    removeFromChatHistory(id);
+    io.to(currentRoom).emit('messageDeleted', { id });
   });
 
   socket.on('tierVote', ({ id, tier } = {}) => {

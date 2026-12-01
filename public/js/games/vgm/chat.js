@@ -112,6 +112,17 @@ function richText(text) {
 
 const PROGRESS_SEGMENT_COUNT = 20;
 const MAX_MESSAGES = 100;
+const COVER_MIN = 4;
+const COVER_MAX = 32;
+const COVER_SHARP_MS = 20000;
+
+function formatDate(date) {
+  if (!date) return '';
+  const [y, m, d] = date.split('-').map(Number);
+  if (!m) return String(y);
+  const opts = d ? { day: 'numeric', month: 'long', year: 'numeric' } : { month: 'long', year: 'numeric' };
+  return new Date(Date.UTC(y, m - 1, d || 1)).toLocaleDateString('es-ES', { ...opts, timeZone: 'UTC' });
+}
 
 class VGMChat {
   constructor() {
@@ -229,6 +240,11 @@ class VGMChat {
       div.innerHTML = `<img class="msg-avatar" src="${escapeHtml(sender === 'SQRRR' ? 'jovani.png' : options.profilePicture || 'profiles/default.svg')}" alt=""><div class="msg-body">${options.bet ? '<span class="bet-chip"></span>' : ''}<span class="msg-sender${onFire ? ' fire-name' : ''}" style="${nameStyle}">${escapeHtml(sender)} dice:</span><br><span class="${classes.filter(Boolean).join(' ')}" style="${style}">${inner}</span></div>`;
     }
 
+    if (options.id) {
+      div.dataset.msg = options.id;
+      if (options.mine) div.insertAdjacentHTML('beforeend', '<button class="msg-del" title="Borrar mensaje">&#x1F5D1;</button>');
+    }
+
     for (const i of div.querySelectorAll('img.chat-img')) {
       i.addEventListener('error', () => {
         const a = document.createElement('a');
@@ -252,7 +268,7 @@ class VGMChat {
     bar.style.display = '';
   }
 
-  addFileTransfer(initialProgress = 0) {
+  addFileTransfer(initialProgress = 0, { recordTime = null, duration = 0, coverThumb = null } = {}) {
     const randomSize = Math.floor(Math.random() * 500) + 100;
 
     const segmentsHtml = Array(PROGRESS_SEGMENT_COUNT).fill(0).map(() =>
@@ -265,12 +281,16 @@ class VGMChat {
       <span class="msg-sender sqrrr-msg">SQRRR dice:</span><br>
       <span class="msg-text">- envía:</span>
       <div class="msn-file-transfer">
-        <img src="file.png" class="msn-file-icon-img" alt="file">
+        <div class="msn-file-cover"><canvas width="${COVER_MIN}" height="${COVER_MIN}" hidden></canvas></div>
         <div class="msn-file-info">
           <div class="msn-file-name">???.mp3 (${randomSize} KB)</div>
-          <div class="msn-file-progress">
-            ${segmentsHtml}
+          <div class="msn-file-track">
+            <div class="msn-file-progress">
+              ${segmentsHtml}
+            </div>
+            <div class="msn-file-record" hidden><b>RÉCORD</b></div>
           </div>
+          <div class="msn-file-meta" hidden></div>
         </div>
       </div>
     </div>`;
@@ -278,26 +298,102 @@ class VGMChat {
 
     this._progressSegments = div.querySelectorAll('.msn-file-progress-segment');
     this._fileNameElement = div.querySelector('.msn-file-name');
+    this._transfer = div;
+    this._coverImg = null;
+    this._coverBlocks = 0;
+    this._coverLevel = 0;
+    this._recordTime = recordTime;
+    this._duration = duration;
 
+    this._placeRecord();
+    if (coverThumb) this.setCover(coverThumb);
     this.updateProgress(initialProgress);
     this._trimMessages();
     this.scroll();
   }
 
-  updateProgress(percent) {
+  updateProgress(percent, elapsed = 0) {
     if (!this._progressSegments) return;
     const filledCount = Math.min(PROGRESS_SEGMENT_COUNT, Math.round((percent / 100) * PROGRESS_SEGMENT_COUNT));
     this._progressSegments.forEach((segment, index) => {
       segment.classList.toggle('filled', index < filledCount);
     });
+    this._coverLevel = Math.min(1, Math.max(0, elapsed / COVER_SHARP_MS));
+    this._drawCover();
   }
 
-  revealFileName() {
+  setCover(thumb) {
+    const transfer = this._transfer;
+    if (!transfer) return;
+    const img = new Image();
+    img.onload = () => {
+      if (this._transfer !== transfer) return;
+      this._coverImg = img;
+      this._coverBlocks = 0;
+      this._drawCover();
+    };
+    img.src = `data:image/png;base64,${thumb}`;
+  }
+
+  _drawCover() {
+    const canvas = this._transfer && this._transfer.querySelector('.msn-file-cover canvas');
+    if (!canvas || !this._coverImg) return;
+    const blocks = Math.round(COVER_MIN + (COVER_MAX - COVER_MIN) * this._coverLevel ** 2);
+    if (blocks === this._coverBlocks) return;
+    this._coverBlocks = blocks;
+    canvas.width = canvas.height = blocks;
+    const ctx = canvas.getContext('2d');
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(this._coverImg, 0, 0, blocks, blocks);
+    canvas.hidden = false;
+  }
+
+  setRecord(time) {
+    this._recordTime = time;
+    this._placeRecord();
+  }
+
+  setDuration(duration) {
+    this._duration = duration;
+    this._placeRecord();
+  }
+
+  _placeRecord() {
+    const mark = this._transfer && this._transfer.querySelector('.msn-file-record');
+    if (!mark) return;
+    const at = this._recordTime && this._duration ? this._recordTime * 1000 / this._duration : 2;
+    mark.hidden = at > 1;
+    mark.style.left = `${at * 100}%`;
+    mark.style.setProperty('--at', at * 100);
+    mark.title = this._recordTime ? `Récord: ${this._recordTime.toFixed(2)} s` : '';
+  }
+
+  reveal({ cover, info } = {}) {
     if (this._fileNameElement && this._correctGame && this._correctSong) {
       const formatPart = (str) => str.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '');
       const fileName = `${formatPart(this._correctGame)} - ${formatPart(this._correctSong)}.mp3`;
       this._fileNameElement.textContent = fileName;
     }
+    if (!this._transfer) return;
+    this._transfer.querySelector('.msn-file-cover').classList.add('revealed');
+    if (cover) {
+      const img = document.createElement('img');
+      img.className = 'reveal-cover';
+      img.alt = '';
+      img.addEventListener('load', () => this._transfer && this._transfer.querySelector('.msn-file-cover').replaceChildren(img), { once: true });
+      img.src = cover;
+    }
+    const { date, composers = [], platforms = [] } = info || {};
+    const fact = (label, value) => value ? `<span><b>${label}:</b> ${escapeHtml(value)}</span>` : '';
+    const lines = [
+      fact('Lanzamiento', formatDate(date)) + fact(composers.length > 1 ? 'Compositores' : 'Compositor', composers.join(', ')),
+      fact(platforms.length > 1 ? 'Plataformas' : 'Plataforma', platforms.join(', '))
+    ].filter(Boolean);
+    const meta = this._transfer.querySelector('.msn-file-meta');
+    meta.innerHTML = lines.map(line => `<div>${line}</div>`).join('');
+    meta.hidden = !lines.length;
+    for (const line of meta.children) line.title = line.textContent;
+    this.scroll();
   }
 
   addCorrectGuess(playerName, timeInSeconds, isGame, sonicType = null) {
@@ -338,8 +434,15 @@ class VGMChat {
     }
     this._progressSegments = null;
     this._fileNameElement = null;
+    this._transfer = null;
     this._correctGame = null;
     this._correctSong = null;
+  }
+
+  removeMessage(id) {
+    for (const el of this.container.querySelectorAll('.chat-msg[data-msg]')) {
+      if (el.dataset.msg === id) el.remove();
+    }
   }
 
   _trimMessages() {

@@ -47,11 +47,11 @@ function showPenaltyPopup(data) {
 const log = logger.scope('VGM');
 
 audioManager.preload('notify', 'windows_xp_notify.mp3');
-audioManager.preload('logon', document.documentElement.classList.contains('halloween') ? 'windows_xp_logon_minor.mp3' : 'windows_xp_logon.mp3');
+audioManager.preload('logon', 'windows_xp_logon.mp3');
 audioManager.preload('logoff', 'windows_xp_logoff.mp3');
-audioManager.preload('supersonic', document.documentElement.classList.contains('halloween') ? 'supersonic-halloween.mp3' : 'supersonic.mp3');
+audioManager.preload('supersonic', 'supersonic.mp3');
 audioManager.preload('nudge', 'msn_nudge_sound.mp3');
-audioManager.preload('correct', document.documentElement.classList.contains('halloween') ? 'correct-halloween.mp3' : 'correct.mp3');
+audioManager.preload('correct', 'correct.mp3');
 audioManager.preload('close', 'close.mp3');
 audioManager.preload('empezar', 'empezar.mp3');
 
@@ -427,12 +427,12 @@ function addStartVGMButton() {
   vgmChat.addStartButton();
 }
 
-function addFileTransfer(initialProgress = 0) {
-  vgmChat.addFileTransfer(initialProgress);
+function addFileTransfer(initialProgress = 0, options = {}) {
+  vgmChat.addFileTransfer(initialProgress, options);
 }
 
 function updateProgressSegments(percent) {
-  vgmChat.updateProgress(percent);
+  vgmChat.updateProgress(percent, Date.now() - roundStartTime);
 }
 
 function addCorrectGuessMessage(playerName, timeInSeconds, isGame, sonicType = null) {
@@ -1021,7 +1021,7 @@ socketManager.on('lobbyJoined', ({ roomCode, playerName }) => {
   showScreen('lobby');
 });
 
-socketManager.on('vgmJoined', ({ roomCode, playerName, roundActive: isRoundActive, autoPlayActive: isAutoPlayActive, roundNumber: currentRoundNum, currentAudioToken, roundStartTime: serverRoundStartTime, roundDuration: serverRoundDuration }) => {
+socketManager.on('vgmJoined', ({ roomCode, playerName, roundActive: isRoundActive, autoPlayActive: isAutoPlayActive, roundNumber: currentRoundNum, currentAudioToken, roundStartTime: serverRoundStartTime, roundDuration: serverRoundDuration, recordTime, coverThumb }) => {
   currentRoom = roomCode;
   gameRoomCode.textContent = 'VGM';
   lastPlayerCount = 0;
@@ -1046,7 +1046,7 @@ socketManager.on('vgmJoined', ({ roomCode, playerName, roundActive: isRoundActiv
     if (remaining > 0) {
       const initialProgress = (elapsed / serverRoundDuration) * 100;
 
-      addFileTransfer(initialProgress);
+      addFileTransfer(initialProgress, { recordTime, duration: serverRoundDuration, coverThumb });
       audioPlayer.src = `/audio-stream/${currentAudioToken}`;
       audioPlayer.currentTime = elapsed / 1000;
       audioPlayer.play().catch(() => {});
@@ -1086,7 +1086,11 @@ socketManager.on('chatMessage', ({ system, message }) => {
   addMessage(chatMessages, message, system ? 'system-message' : '');
 });
 
-socketManager.on('roundStart', ({ roundNumber: num, audioToken, duration }) => {
+socketManager.on('roundCover', ({ thumb }) => {
+  vgmChat.setCover(thumb);
+});
+
+socketManager.on('roundStart', ({ roundNumber: num, audioToken, duration, recordTime }) => {
   log.info(`Round ${num} starting`);
   document.title = `SQRRR VGM · Ronda ${num}`;
   vgmPausedState = false;
@@ -1104,7 +1108,7 @@ socketManager.on('roundStart', ({ roundNumber: num, audioToken, duration }) => {
     gameUserName.textContent = currentUser.username;
   }
 
-  addFileTransfer();
+  addFileTransfer(0, { recordTime, duration });
 
   audioPlayer.src = `/audio-stream/${audioToken}`;
   audioPlayer.currentTime = 0;
@@ -1162,7 +1166,6 @@ socketManager.on('roundComplete', () => {
 });
 
 socketManager.on('correctGuess', ({ playerName, type, sonicType, timeElapsed }) => {
-  document.dispatchEvent(new CustomEvent('vgmCorrect'));
   if (currentUser && playerName !== currentUser.username) {
     const time = timeElapsed || ((Date.now() - roundStartTime) / 1000);
     addCorrectGuessMessage(playerName, time, type === 'game', sonicType);
@@ -1190,7 +1193,7 @@ socketManager.on('playerUsedHint', ({ playerName }) => {
   }
 });
 
-socketManager.on('roundEnd', ({ correctGame, correctSong, players }) => {
+socketManager.on('roundEnd', ({ correctGame, correctSong, cover, info, players }) => {
   log.info('Round ended', { correctGame, correctSong });
   vgmTimer.stop();
   roundActive = false;
@@ -1201,6 +1204,7 @@ socketManager.on('roundEnd', ({ correctGame, correctSong, players }) => {
   currentCorrectGame = correctGame;
   currentCorrectSong = correctSong;
   vgmChat.setCorrectAnswer(correctGame, correctSong);
+  vgmChat.reveal({ cover, info });
 
   updatePlayerList(players, gamePlayerList);
 
@@ -1226,9 +1230,6 @@ socketManager.on('sqrrrMessage', ({ message, isBold, isRecord }) => {
     vgmChat.addStartButton();
   }
   if (message.startsWith('nos bem0')) vgmChat.scroll();
-  if (message.includes('La canción era')) {
-    vgmChat.revealFileName();
-  }
 });
 
 socketManager.on('coinsEarned', ({ amount, total }) => {
@@ -1334,6 +1335,8 @@ function showCover(src) {
 gameMessages.addEventListener('click', (e) => {
   const pb = e.target.closest('.vgm-pause');
   if (pb) return socket.emit('vgmPause');
+  const del = e.target.closest('.msg-del');
+  if (del) return socket.emit('deleteMessage', del.closest('.chat-msg').dataset.msg);
   const tv = e.target.closest('.tier-vote');
   if (tv) return socket.emit('tierVote', { id: +tv.closest('.reveal-tiers').dataset.song, tier: tv.dataset.tier });
   const cover = e.target.closest('.reveal-cover, .chat-img');
@@ -1353,7 +1356,11 @@ socketManager.on('songVote', ({ id, type, up, down }) => {
 });
 
 socketManager.on('gameChatMessage', ({ sender, message, profilePicture, fontSettings, ...rest }) => {
-  addMsnMessage(sender, message, false, { senderFontSettings: fontSettings, profilePicture, ...rest });
+  addMsnMessage(sender, message, false, { senderFontSettings: fontSettings, profilePicture, mine: !!currentUser && sender === currentUser.username, ...rest });
+});
+
+socketManager.on('messageDeleted', ({ id }) => {
+  vgmChat.removeMessage(id);
 });
 
 socketManager.on('tierVote', ({ id, tier, by, counts }) => {
@@ -1477,6 +1484,7 @@ socketManager.on('easterEgg', ({ type, message }) => {
 
 socketManager.on('newRecord', ({ player, time, previousPlayer, previousTime }) => {
   audioManager.play('supersonic', { volume: 0.8 });
+  vgmChat.setRecord(time);
 });
 
 socketManager.on('audioDurationUpdate', ({ duration }) => {
@@ -1493,6 +1501,7 @@ socketManager.on('roundExtended', ({ newDuration }) => {
   isExtended = true;
   roundDuration = newDuration;
   vgmTimer.setDuration(newDuration);
+  vgmChat.setDuration(newDuration);
   vgmTimer.restoreVolume();
   if (voteExtendBtn) {
     voteExtendBtn.disabled = true;
@@ -1504,7 +1513,7 @@ socketManager.on('roundExtended', ({ newDuration }) => {
 socketManager.on('chatHistory', (history) => {
   history.forEach(msg => {
     if (msg.type === 'guess') {
-      addMsnMessage(msg.sender, msg.message, false);
+      addMsnMessage(msg.sender, msg.message, false, { id: msg.id, mine: !!currentUser && msg.sender === currentUser.username });
     } else if (msg.type === 'system') {
       addMsnMessage(msg.sender, msg.message, false, { isBold: true });
     }
