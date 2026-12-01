@@ -112,9 +112,27 @@ function richText(text) {
 
 const PROGRESS_SEGMENT_COUNT = 20;
 const MAX_MESSAGES = 100;
-const COVER_MIN = 4;
-const COVER_MAX = 32;
-const COVER_SHARP_MS = 20000;
+const COVER_SIZE = 64;
+const COVER_CHUNKS = 8;
+const COVER_FILL_MS = 13000;
+const COVER_CLEAR_MS = 20000;
+const COVER_STEP_MS = 500;
+
+function shuffled(count, seed) {
+  let a = seed >>> 0;
+  const random = () => {
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  const order = Array.from({ length: count }, (_, i) => i);
+  for (let i = count - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [order[i], order[j]] = [order[j], order[i]];
+  }
+  return order;
+}
 
 function formatDate(date) {
   if (!date) return '';
@@ -198,15 +216,28 @@ class VGMChat {
     const p = document.createElement('p');
     p.className = className;
     p.textContent = message;
-    this.container.appendChild(p);
+    this.append(p);
+  }
+
+  append(el) {
+    const pinned = this._pinned && this._pinned.parentNode === this.container ? this._pinned : null;
+    this.container.insertBefore(el, pinned);
     this._trimMessages();
     this.scroll();
   }
 
+  pin(el) {
+    this._pinned = null;
+    this.append(el);
+    this._pinned = el;
+  }
+
+  release() {
+    this._pinned = null;
+  }
+
   addMsnMessage(sender, message, isSystem = false, options = {}) {
-    this.container.appendChild(this.buildMessage(sender, message, isSystem, options));
-    this._trimMessages();
-    this.scroll();
+    this.append(this.buildMessage(sender, message, isSystem, options));
   }
 
   buildMessage(sender, message, isSystem = false, options = {}) {
@@ -268,7 +299,7 @@ class VGMChat {
     bar.style.display = '';
   }
 
-  addFileTransfer(initialProgress = 0, { recordTime = null, duration = 0, coverThumb = null } = {}) {
+  addFileTransfer(initialProgress = 0, { recordTime = null, duration = 0, coverThumb = null, startedAt = Date.now(), seed = 0 } = {}) {
     const randomSize = Math.floor(Math.random() * 500) + 100;
 
     const segmentsHtml = Array(PROGRESS_SEGMENT_COUNT).fill(0).map(() =>
@@ -281,7 +312,7 @@ class VGMChat {
       <span class="msg-sender sqrrr-msg">SQRRR dice:</span><br>
       <span class="msg-text">- envía:</span>
       <div class="msn-file-transfer">
-        <div class="msn-file-cover"><canvas width="${COVER_MIN}" height="${COVER_MIN}" hidden></canvas></div>
+        <div class="msn-file-cover"><canvas width="${COVER_SIZE}" height="${COVER_SIZE}" hidden></canvas></div>
         <div class="msn-file-info">
           <div class="msn-file-name">???.mp3 (${randomSize} KB)</div>
           <div class="msn-file-track">
@@ -291,34 +322,32 @@ class VGMChat {
             <div class="msn-file-record" hidden><b>RÉCORD</b></div>
           </div>
           <div class="msn-file-meta" hidden></div>
+          <div class="msn-file-actions" hidden></div>
         </div>
       </div>
     </div>`;
-    this.container.appendChild(div);
+    this.pin(div);
 
     this._progressSegments = div.querySelectorAll('.msn-file-progress-segment');
     this._fileNameElement = div.querySelector('.msn-file-name');
     this._transfer = div;
-    this._coverImg = null;
-    this._coverBlocks = 0;
-    this._coverLevel = 0;
+    this._cover = null;
+    this._startedAt = startedAt;
+    this._seed = seed;
     this._recordTime = recordTime;
     this._duration = duration;
 
     this._placeRecord();
     if (coverThumb) this.setCover(coverThumb);
     this.updateProgress(initialProgress);
-    this._trimMessages();
-    this.scroll();
   }
 
-  updateProgress(percent, elapsed = 0) {
+  updateProgress(percent) {
     if (!this._progressSegments) return;
     const filledCount = Math.min(PROGRESS_SEGMENT_COUNT, Math.round((percent / 100) * PROGRESS_SEGMENT_COUNT));
     this._progressSegments.forEach((segment, index) => {
       segment.classList.toggle('filled', index < filledCount);
     });
-    this._coverLevel = Math.min(1, Math.max(0, elapsed / COVER_SHARP_MS));
     this._drawCover();
   }
 
@@ -328,8 +357,20 @@ class VGMChat {
     const img = new Image();
     img.onload = () => {
       if (this._transfer !== transfer) return;
-      this._coverImg = img;
-      this._coverBlocks = 0;
+      const count = COVER_CHUNKS * COVER_CHUNKS;
+      const mips = [1, 2, 4, 8].map(detail => {
+        const mip = document.createElement('canvas');
+        mip.width = mip.height = COVER_CHUNKS * detail;
+        const ctx = mip.getContext('2d');
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(img, 0, 0, mip.width, mip.height);
+        return mip;
+      });
+      const fillAt = [];
+      const clearAt = [];
+      shuffled(count, this._seed).forEach((chunk, turn) => { fillAt[chunk] = (turn + 1) / count * COVER_FILL_MS; });
+      shuffled(count, this._seed + 1).forEach((chunk, turn) => { clearAt[chunk] = COVER_FILL_MS + turn / count * (COVER_CLEAR_MS - COVER_FILL_MS - COVER_STEP_MS * 3); });
+      this._cover = { mips, fillAt, clearAt };
       this._drawCover();
     };
     img.src = `data:image/png;base64,${thumb}`;
@@ -337,14 +378,21 @@ class VGMChat {
 
   _drawCover() {
     const canvas = this._transfer && this._transfer.querySelector('.msn-file-cover canvas');
-    if (!canvas || !this._coverImg) return;
-    const blocks = Math.round(COVER_MIN + (COVER_MAX - COVER_MIN) * this._coverLevel ** 2);
-    if (blocks === this._coverBlocks) return;
-    this._coverBlocks = blocks;
-    canvas.width = canvas.height = blocks;
+    if (!canvas || !this._cover) return;
+    const { mips, fillAt, clearAt } = this._cover;
+    const elapsed = Date.now() - this._startedAt;
+    const side = COVER_SIZE / COVER_CHUNKS;
     const ctx = canvas.getContext('2d');
-    ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(this._coverImg, 0, 0, blocks, blocks);
+    ctx.imageSmoothingEnabled = false;
+    ctx.clearRect(0, 0, COVER_SIZE, COVER_SIZE);
+    for (let chunk = 0; chunk < fillAt.length; chunk++) {
+      if (elapsed < fillAt[chunk]) continue;
+      const step = Math.min(3, Math.max(0, Math.floor((elapsed - clearAt[chunk]) / COVER_STEP_MS)));
+      const detail = 1 << step;
+      const x = chunk % COVER_CHUNKS;
+      const y = Math.floor(chunk / COVER_CHUNKS);
+      ctx.drawImage(mips[step], x * detail, y * detail, detail, detail, x * side, y * side, side, side);
+    }
     canvas.hidden = false;
   }
 
@@ -368,14 +416,13 @@ class VGMChat {
     mark.title = this._recordTime ? `Récord: ${this._recordTime.toFixed(2)} s` : '';
   }
 
-  reveal({ cover, info } = {}) {
-    if (this._fileNameElement && this._correctGame && this._correctSong) {
-      const formatPart = (str) => str.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '');
-      const fileName = `${formatPart(this._correctGame)} - ${formatPart(this._correctSong)}.mp3`;
-      this._fileNameElement.textContent = fileName;
-    }
-    if (!this._transfer) return;
-    this._transfer.querySelector('.msn-file-cover').classList.add('revealed');
+  reveal({ title, lines = [], actions = '', cover, info } = {}) {
+    if (!this._transfer) this.addFileTransfer(100);
+    this._transfer.querySelector('.msn-file-transfer').classList.add('revealed');
+    this._fileNameElement.innerHTML = title;
+    const buttons = this._transfer.querySelector('.msn-file-actions');
+    buttons.innerHTML = actions;
+    buttons.hidden = !actions;
     if (cover) {
       const img = document.createElement('img');
       img.className = 'reveal-cover';
@@ -385,14 +432,14 @@ class VGMChat {
     }
     const { date, composers = [], platforms = [] } = info || {};
     const fact = (label, value) => value ? `<span><b>${label}:</b> ${escapeHtml(value)}</span>` : '';
-    const lines = [
+    const facts = [
       fact('Lanzamiento', formatDate(date)) + fact(composers.length > 1 ? 'Compositores' : 'Compositor', composers.join(', ')),
       fact(platforms.length > 1 ? 'Plataformas' : 'Plataforma', platforms.join(', '))
     ].filter(Boolean);
     const meta = this._transfer.querySelector('.msn-file-meta');
-    meta.innerHTML = lines.map(line => `<div>${line}</div>`).join('');
-    meta.hidden = !lines.length;
-    for (const line of meta.children) line.title = line.textContent;
+    meta.innerHTML = [...lines.map(line => `<div>${line}</div>`), ...facts.map(line => `<div class="msn-file-fact">${line}</div>`)].join('');
+    meta.hidden = !meta.children.length;
+    for (const line of meta.querySelectorAll('.msn-file-fact')) line.title = line.textContent;
     this.scroll();
   }
 
@@ -408,9 +455,7 @@ class VGMChat {
       div.innerHTML = `<span class="correct-guess-msg">${escapeHtml(message)}</span>`;
     }
 
-    this.container.appendChild(div);
-    this._trimMessages();
-    this.scroll();
+    this.append(div);
   }
 
   addSonicBonus(playerName, sonicType) {
@@ -418,9 +463,7 @@ class VGMChat {
     div.className = 'chat-msg';
     const bonusText = sonicType === 'ultra' ? 'ULTRA SONICO +3 puntos' : 'SUPER SONICO +2 puntos';
     div.innerHTML = `<span class="rainbow-horizontal sonic-bonus">${bonusText}</span>`;
-    this.container.appendChild(div);
-    this._trimMessages();
-    this.scroll();
+    this.append(div);
 
     if (this.playSound) this.playSound('supersonic', { volume: 0.8 });
   }
@@ -435,6 +478,7 @@ class VGMChat {
     this._progressSegments = null;
     this._fileNameElement = null;
     this._transfer = null;
+    this._pinned = null;
     this._correctGame = null;
     this._correctSong = null;
   }

@@ -432,7 +432,7 @@ function addFileTransfer(initialProgress = 0, options = {}) {
 }
 
 function updateProgressSegments(percent) {
-  vgmChat.updateProgress(percent, Date.now() - roundStartTime);
+  vgmChat.updateProgress(percent);
 }
 
 function addCorrectGuessMessage(playerName, timeInSeconds, isGame, sonicType = null) {
@@ -1021,7 +1021,7 @@ socketManager.on('lobbyJoined', ({ roomCode, playerName }) => {
   showScreen('lobby');
 });
 
-socketManager.on('vgmJoined', ({ roomCode, playerName, roundActive: isRoundActive, autoPlayActive: isAutoPlayActive, roundNumber: currentRoundNum, currentAudioToken, roundStartTime: serverRoundStartTime, roundDuration: serverRoundDuration, recordTime, coverThumb }) => {
+socketManager.on('vgmJoined', ({ roomCode, playerName, roundActive: isRoundActive, autoPlayActive: isAutoPlayActive, roundNumber: currentRoundNum, currentAudioToken, roundStartTime: serverRoundStartTime, roundDuration: serverRoundDuration, recordTime, coverThumb, serverTime }) => {
   currentRoom = roomCode;
   gameRoomCode.textContent = 'VGM';
   lastPlayerCount = 0;
@@ -1046,7 +1046,7 @@ socketManager.on('vgmJoined', ({ roomCode, playerName, roundActive: isRoundActiv
     if (remaining > 0) {
       const initialProgress = (elapsed / serverRoundDuration) * 100;
 
-      addFileTransfer(initialProgress, { recordTime, duration: serverRoundDuration, coverThumb });
+      addFileTransfer(initialProgress, { recordTime, duration: serverRoundDuration, coverThumb, startedAt: Date.now() - (serverTime - serverRoundStartTime), seed: serverRoundStartTime });
       audioPlayer.src = `/audio-stream/${currentAudioToken}`;
       audioPlayer.currentTime = elapsed / 1000;
       audioPlayer.play().catch(() => {});
@@ -1090,7 +1090,11 @@ socketManager.on('roundCover', ({ thumb }) => {
   vgmChat.setCover(thumb);
 });
 
-socketManager.on('roundStart', ({ roundNumber: num, audioToken, duration, recordTime }) => {
+socketManager.on('songReveal', (reveal) => {
+  vgmChat.reveal(reveal);
+});
+
+socketManager.on('roundStart', ({ roundNumber: num, audioToken, duration, recordTime, roundStartTime: seed }) => {
   log.info(`Round ${num} starting`);
   document.title = `SQRRR VGM · Ronda ${num}`;
   vgmPausedState = false;
@@ -1108,7 +1112,7 @@ socketManager.on('roundStart', ({ roundNumber: num, audioToken, duration, record
     gameUserName.textContent = currentUser.username;
   }
 
-  addFileTransfer(0, { recordTime, duration });
+  addFileTransfer(0, { recordTime, duration, seed });
 
   audioPlayer.src = `/audio-stream/${audioToken}`;
   audioPlayer.currentTime = 0;
@@ -1193,7 +1197,7 @@ socketManager.on('playerUsedHint', ({ playerName }) => {
   }
 });
 
-socketManager.on('roundEnd', ({ correctGame, correctSong, cover, info, players }) => {
+socketManager.on('roundEnd', ({ correctGame, correctSong, players }) => {
   log.info('Round ended', { correctGame, correctSong });
   vgmTimer.stop();
   roundActive = false;
@@ -1204,7 +1208,6 @@ socketManager.on('roundEnd', ({ correctGame, correctSong, cover, info, players }
   currentCorrectGame = correctGame;
   currentCorrectSong = correctSong;
   vgmChat.setCorrectAnswer(correctGame, correctSong);
-  vgmChat.reveal({ cover, info });
 
   updatePlayerList(players, gamePlayerList);
 
@@ -1215,12 +1218,12 @@ socketManager.on('roundEnd', ({ correctGame, correctSong, cover, info, players }
 });
 
 socketManager.on('sqrrrMessage', ({ message, isBold, isRecord }) => {
+  if (message.startsWith('nos bem0')) vgmChat.release();
   if (isRecord) {
     const div = document.createElement('div');
     div.className = 'chat-msg';
     div.innerHTML = `<img class="msg-avatar" src="jovani.png" alt=""><div class="msg-body"><span class="msg-sender sqrrr-msg">SQRRR dice:</span><br><span class="msg-text record-text">${message}</span></div>`;
-    gameMessages.appendChild(div);
-    vgmChat.scroll();
+    vgmChat.append(div);
   } else {
     addMsnMessage('SQRRR', message, false, { isBold: isBold });
   }
@@ -1277,7 +1280,7 @@ socketManager.on('sqrrrCountdown', ({ id, seconds, total = 5 }) => {
           <div class="xp-bar"><div class="xp-bar-fill"></div></div>
         </div>
       </div></div>`;
-    gameMessages.appendChild(countdownDiv);
+    vgmChat.pin(countdownDiv);
     countdownMessages[id] = countdownDiv;
     const fill = countdownDiv.querySelector('.xp-bar-fill');
     fill.style.width = `${(total - seconds) / total * 100}%`;
@@ -1460,16 +1463,14 @@ function addFrameMessage(mask) {
   div.className = 'chat-msg';
   const cells = [...(mask || '')].map(ch => ch === ' ' ? '<i class="hint-gap"></i>' : `<span class="hint-cell${ch === '*' ? ' miss' : ''}">${escapeHtml(ch)}</span>`).join('');
   div.innerHTML = `<img class="msg-avatar" src="jovani.png" alt=""><div class="msg-body"><span class="msg-sender sqrrr-msg">SQRRR dice:</span><br><div class="hint-frame">${cells}</div></div>`;
-  gameMessages.appendChild(div);
-  vgmChat.scroll();
+  vgmChat.append(div);
 }
 socketManager.on('closeGuess', ({ guess, type, percentage, hint }) => {
   const div = document.createElement('div');
   div.className = 'chat-msg';
   const cells = [...(hint || '')].map(ch => ch === ' ' ? '<i class="hint-gap"></i>' : `<span class="hint-cell${ch === '*' ? ' miss' : ''}">${escapeHtml(ch)}</span>`).join('');
   div.innerHTML = `<img class="msg-avatar" src="jovani.png" alt=""><div class="msg-body"><span class="msg-sender sqrrr-msg">SQRRR dice:</span><br><div class="hint-frame">${cells}</div></div>`;
-  gameMessages.appendChild(div);
-  vgmChat.scroll();
+  vgmChat.append(div);
 
   audioManager.play('close', { volume: 0.8 });
 });
@@ -1478,8 +1479,7 @@ socketManager.on('easterEgg', ({ type, message }) => {
   const div = document.createElement('div');
   div.className = 'chat-msg';
   div.innerHTML = `<img class="msg-avatar" src="jovani.png" alt=""><div class="msg-body"><span class="msg-sender sqrrr-msg">SQRRR dice:</span><br><span class="msg-system">${escapeHtml(message)}</span></div>`;
-  gameMessages.appendChild(div);
-  vgmChat.scroll();
+  vgmChat.append(div);
 });
 
 socketManager.on('newRecord', ({ player, time, previousPlayer, previousTime }) => {

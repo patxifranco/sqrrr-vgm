@@ -307,8 +307,6 @@ function endRound(roomCode, context) {
   _io.to(roomCode).emit('roundEnd', {
     correctGame: gameName,
     correctSong: songName,
-    cover: lobby.currentSong.cover || '',
-    info: gameInfo.get(gameName),
     players: getPlayerList(lobbies, roomCode),
     serverTime: Date.now()
   });
@@ -369,21 +367,19 @@ function startAutoPlayCountdown(roomCode, context) {
   lobby.lastSong = cur;
   lobby.songVotes = { up: new Set(), down: new Set() };
   const attr = v => String(v).replace(/&/g, '&amp;').replace(/"/g, '&quot;');
-  let text = `La canción era: <b>${cur.game} - ${cur.song}</b><button class="reveal-edit" data-id="${cur.id}" data-game="${attr(cur.game)}" data-name="${attr(cur.song)}" data-aliases="${attr((cur.aliases || []).join(', '))}" title="Corregir">&#x270E;</button>`;
+  const title = `<b>${cur.game} - ${cur.song}</b><button class="reveal-edit" data-id="${cur.id}" data-game="${attr(cur.game)}" data-name="${attr(cur.song)}" data-aliases="${attr((cur.aliases || []).join(', '))}" title="Corregir">&#x270E;</button>`;
+  const lines = [];
   if (record) {
-    text += `<br>El récord es de ${nameHtml(record.player)} con <b>${record.time.toFixed(2)}</b> segundos`;
+    lines.push(`El récord es de ${nameHtml(record.player)} con <b>${record.time.toFixed(2)}</b> segundos`);
   }
   if (cur.addedBy) {
-    text += `<br>Canción añadida por <b style="color:${COLORS[cur.addedBy] || '#000'}">${cur.addedBy}</b>`;
+    lines.push(`Canción añadida por <b style="color:${COLORS[cur.addedBy] || '#000'}">${cur.addedBy}</b>`);
   }
   const tally = t => Object.values(cur.tiers || {}).filter(v => v === t).length;
   const tiersHtml = `<span class="reveal-tiers" data-song="${cur.id}">${TIERS.map(t => `<button class="tier-vote" data-tier="${t}" style="--tc:${TIER_COLORS[t]}">${t}<b>${tally(t) || ''}</b></button>`).join('')}</span>`;
-  const revealMessage = `<span class="reveal">${cur.cover ? `<img class="reveal-cover" src="${cur.cover}" alt="">` : ''}<span>${text}</span></span><span class="reveal-votes" data-song="${cur.id}"><button class="vote-up">&#x1F44D; <b>0</b></button><button class="vote-down">&#x1F44E; <b>0</b></button><button class="vgm-pause" title="Pausa">&#x23F8;</button></span>${tiersHtml}`;
+  const actions = `<span class="reveal-votes" data-song="${cur.id}"><button class="vote-up">&#x1F44D; <b>0</b></button><button class="vote-down">&#x1F44E; <b>0</b></button><button class="vgm-pause" title="Pausa">&#x23F8;</button></span>${tiersHtml}`;
 
-  _io.to(roomCode).emit('sqrrrMessage', {
-    message: revealMessage,
-    isBold: true
-  });
+  _io.to(roomCode).emit('songReveal', { title, lines, actions, cover: cur.cover || '', info: gameInfo.get(cur.game) });
 
   addToChatHistory(roomCode, {
     sender: 'SQRRR',

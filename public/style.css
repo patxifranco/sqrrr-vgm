@@ -1212,9 +1212,15 @@ section.field-row {
   transition: width 0.15s, height 0.15s;
 }
 
-.msn-file-cover.revealed {
-  width: 112px;
-  height: 112px;
+.msn-file-transfer.revealed .msn-file-cover {
+  width: 128px;
+  height: 128px;
+}
+
+.msn-file-transfer.revealed .msn-file-name {
+  font-size: 14px;
+  color: var(--color-black);
+  white-space: normal;
 }
 
 .msn-file-cover canvas,
@@ -1227,11 +1233,13 @@ section.field-row {
 
 .msn-file-cover canvas {
   image-rendering: pixelated;
+  background: var(--color-gray-200);
 }
 
 .msn-file-cover canvas[hidden],
 .msn-file-record[hidden],
-.msn-file-meta[hidden] {
+.msn-file-meta[hidden],
+.msn-file-actions[hidden] {
   display: none;
 }
 
@@ -1280,19 +1288,25 @@ section.field-row {
 }
 
 .msn-file-meta {
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.5;
-  color: var(--color-gray-650);
+  color: var(--color-black);
 }
 
-.msn-file-meta div {
+.msn-file-fact {
+  font-size: 11px;
+  color: var(--color-gray-650);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.msn-file-meta span + span {
+.msn-file-fact span + span {
   margin-left: 12px;
+}
+
+.msn-file-actions .reveal-tiers {
+  margin-left: 8px;
 }
 
 .msn-file-progress {
