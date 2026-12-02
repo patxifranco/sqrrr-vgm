@@ -212,6 +212,7 @@ function setupHandlers(io, socket, { getLoggedInUsername, getUser, songs, addedS
     entry.song = songName;
     entry.aliases = parseAliases(aliases, gameName);
     saveSongs();
+    gameInfo.fetchInfo(entry.game, entry.aliases);
     log('VGMADD', `${username} renamed #${entry.id} to "${songName}" (${gameName})`);
     io.to(VGM_ROOM).emit('sqrrrMessage', { message: `${username} ha corregido: ${gameName} - ${songName}`, isBold: true });
     const s = sessions.get(entry.id);
@@ -297,6 +298,7 @@ function setupHandlers(io, socket, { getLoggedInUsername, getUser, songs, addedS
         if (size < 20000) { fs.unlinkSync(path.join(AUDIO_DIR, file)); throw new Error('clip too small'); }
         const entry = { id: songs.reduce((m, s) => Math.max(m, s.id || 0), 0) + 1, file, game: gameName, song: songName, aliases: parseAliases(aliases, gameName), addedBy: username, src, start: Math.round(at), cover: COVER_RE.test(String(cover || '')) ? String(cover) : '' };
         addSong(entry);
+        gameInfo.fetchInfo(entry.game, entry.aliases);
         log('VGMADD', `${username} added "${songName}" (${gameName}) ${Math.round(size / 1024)} KB from ${source}`);
         socket.emit('vaDone', { song: entry, total: songs.length });
         io.to(VGM_ROOM).emit('sqrrrMessage', { message: `${username} ha añadido una canción al VGM`, isBold: true });
