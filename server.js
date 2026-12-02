@@ -93,6 +93,10 @@ const typingLeaderboardSchema = new mongoose.Schema({
 
 const TypingLeaderboard = mongoose.model('TypingLeaderboard', typingLeaderboardSchema);
 
+const storedKey = key => String(key).replace(/\./g, '\uFF0E').replace(/^\$/, '\uFF04');
+const plainKey = key => String(key).replace(/\uFF0E/g, '.').replace(/^\uFF04/, '$');
+const withKeys = (map, rename) => Object.fromEntries(Object.entries(map || {}).map(([key, value]) => [rename(key), value]));
+
 let users = {};
 let records = {};
 let typingLeaderboard = {};
@@ -124,7 +128,7 @@ async function loadUsers() {
           superSonics: user.stats.superSonics,
           hintsUsed: user.stats.hintsUsed,
           totalPoints: user.stats.totalPoints,
-          gameHistory: Object.fromEntries(user.stats.gameHistory || new Map())
+          gameHistory: withKeys(Object.fromEntries(user.stats.gameHistory || new Map()), plainKey)
         },
         sqrrrdle: {
           wordsGuessed: user.sqrrrdle?.wordsGuessed ?? 0,
@@ -180,7 +184,7 @@ async function saveUser(username) {
           superSonics: userData.stats.superSonics,
           hintsUsed: userData.stats.hintsUsed,
           totalPoints: userData.stats.totalPoints,
-          gameHistory: userData.stats.gameHistory
+          gameHistory: withKeys(userData.stats.gameHistory, storedKey)
         },
         sqrrrdle: {
           wordsGuessed: userData.sqrrrdle?.wordsGuessed ?? 0,
@@ -324,7 +328,7 @@ async function migrateUsersToMongoDB() {
               superSonics: userData.stats?.superSonics || 0,
               hintsUsed: userData.stats?.hintsUsed || 0,
               totalPoints: userData.stats?.totalPoints || 0,
-              gameHistory: userData.stats?.gameHistory || {}
+              gameHistory: withKeys(userData.stats?.gameHistory, storedKey)
             }
           },
           { upsert: true }

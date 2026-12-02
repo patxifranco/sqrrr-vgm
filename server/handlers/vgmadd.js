@@ -2,6 +2,7 @@ const fs = require('fs');
 const path = require('path');
 const { spawn } = require('child_process');
 const tl = require('./tierlist');
+const gameInfo = require('../gameinfo');
 const { log, warn } = require('../utils');
 
 const FFMPEG = process.env.FFMPEG_PATH || 'ffmpeg';
@@ -21,6 +22,22 @@ const JUNK = /^(official|original|hd|hq|4k|ost|soundtrack|extended|lyrics?|audio
 const parseAliases = (text, game) => {
   const seen = new Set([norm(game)]);
   return String(text || '').split(/[,;|\n]+/).map(clean).filter(a => a && !seen.has(norm(a)) && seen.add(norm(a))).slice(0, 10);
+};
+const names = text => String(text || '').split(/[,;]+/).map(clean).filter(Boolean).slice(0, 6);
+const two = n => String(n).padStart(2, '0');
+function parseDate(text) {
+  const t = String(text || '').trim();
+  if (!t) return '';
+  const iso = t.match(/^(\d{4})(?:-(\d{1,2})(?:-(\d{1,2}))?)?$/);
+  const spanish = t.match(/^(?:(?:(\d{1,2})\/)?(\d{1,2})\/)?(\d{4})$/);
+  const [year, month, day] = iso ? iso.slice(1) : spanish ? spanish.slice(1).reverse() : [];
+  if (!year || (month && !(month >= 1 && month <= 12)) || (day && !(day >= 1 && day <= 31))) return null;
+  return [year, month && two(month), month && day && two(day)].filter(Boolean).join('-');
+}
+const showDate = date => String(date || '').split('-').reverse().join('/');
+const infoDrafts = game => {
+  const info = gameInfo.get(game) || {};
+  return { date: showDate(info.date), composers: (info.composers || []).join(', '), platforms: (info.platforms || []).join(', ') };
 };
 const escapeRe = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 function deriveGame(title) {
@@ -81,7 +98,7 @@ function coverThumb(url) {
 }
 
 const sessions = new Map();
-const FIELD_RE = /^(game|song|alias:[a-z]\d{1,16})$/;
+const FIELD_RE = /^(game|song|date|composers|platforms|alias:[a-z]\d{1,16})$/;
 
 let chain = Promise.resolve();
 const queued = job => { const run = chain.then(job, job); chain = run.catch(() => {}); return run; };
@@ -119,7 +136,7 @@ function setupHandlers(io, socket, { getLoggedInUsername, getUser, songs, addedS
     if (!entry || !canEdit(entry, username)) return;
     let s = sessions.get(entry.id);
     if (!s) {
-      s = { drafts: { game: entry.game, song: entry.song }, locks: {}, members: new Set(), n: 0 };
+      s = { drafts: { game: entry.game, song: entry.song, ...infoDrafts(entry.game) }, locks: {}, members: new Set(), n: 0 };
       for (const a of entry.aliases || []) s.drafts[`alias:a${s.n++}`] = a;
       sessions.set(entry.id, s);
     }
@@ -149,7 +166,7 @@ function setupHandlers(io, socket, { getLoggedInUsername, getUser, songs, addedS
       delete s.drafts[field];
       delete s.locks[field];
     } else {
-      if (field.startsWith('alias:') && !(field in s.drafts) && Object.keys(s.drafts).length > 12) return;
+      if (field.startsWith('alias:') && !(field in s.drafts) && Object.keys(s.drafts).length > 15) return;
       s.drafts[field] = String(value).slice(0, 80);
     }
     pushState(Number(id));
@@ -173,7 +190,7 @@ function setupHandlers(io, socket, { getLoggedInUsername, getUser, songs, addedS
 
   socket.on('vaMine', () => { if (getLoggedInUsername()) sendMine(); });
 
-  socket.on('vaRename', ({ id, game, song, aliases } = {}) => {
+  socket.on('vaRename', ({ id, game, song, aliases, date, composers, platforms } = {}) => {
     const username = getLoggedInUsername();
     if (!username) return;
     const entry = addedSongs.find(s => s.id === Number(id));
@@ -181,6 +198,16 @@ function setupHandlers(io, socket, { getLoggedInUsername, getUser, songs, addedS
     const gameName = clean(game), songName = clean(song);
     if (!gameName || !songName) return fail('Pon el juego y el nombre de la canción');
     if (songs.some(s => s !== entry && norm(s.game) === norm(gameName) && norm(s.song) === norm(songName))) return fail('Esa canción ya está en el VGM');
+    if (date !== undefined) {
+      const when = parseDate(date);
+      if (when === null) return fail('Fecha no válida. Pon 2015, 09/2015 o 15/09/2015');
+      const before = infoDrafts(entry.game);
+      const next = { date: when, composers: names(composers), platforms: names(platforms) };
+      if (showDate(when) !== before.date || next.composers.join(', ') !== before.composers || next.platforms.join(', ') !== before.platforms) {
+        gameInfo.set(gameName, next);
+        log('VGMADD', `${username} set the info of "${gameName}"`);
+      }
+    }
     entry.game = gameName;
     entry.song = songName;
     entry.aliases = parseAliases(aliases, gameName);

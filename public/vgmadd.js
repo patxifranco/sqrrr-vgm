@@ -256,7 +256,8 @@ function addAliasRow(value, field) {
   return row;
 }
 let editSession = null, editMe = null, editFresh = false;
-const fieldOf = input => input === $('va-dlg-game') ? 'game' : input === $('va-dlg-song') ? 'song' : (input.closest('.va-alias-row') || {}).dataset ? input.closest('.va-alias-row').dataset.field : null;
+const INFO = ['date', 'composers', 'platforms'];
+const fieldOf = input => input === $('va-dlg-game') ? 'game' : input === $('va-dlg-song') ? 'song' : INFO.includes(input.id.slice(7)) ? input.id.slice(7) : (input.closest('.va-alias-row') || {}).dataset ? input.closest('.va-alias-row').dataset.field : null;
 function setLock(input, field, drafts, locks, force) {
   if (!input) return;
   const l = locks[field], mine = document.activeElement === input;
@@ -279,6 +280,7 @@ socket.on('vaEditState', ({ id, drafts, locks, me }) => {
   editFresh = false;
   setLock($('va-dlg-game'), 'game', drafts, locks, force);
   setLock($('va-dlg-song'), 'song', drafts, locks, force);
+  for (const field of INFO) setLock($(`va-dlg-${field}`), field, drafts, locks, force);
   const list = $('va-dlg-aliases');
   const keys = Object.keys(drafts).filter(k => k.startsWith('alias:'));
   for (const row of [...list.children]) if (!keys.includes(row.dataset.field)) row.remove();
@@ -320,11 +322,12 @@ function openDlg(mode, id, game, song, aliases) {
   dlg.dataset.mode = mode;
   dlg.querySelector('.title-bar-text').textContent = mode === 'edit' ? 'Editar canción' : 'Añadir al VGM';
   $('va-dlg-ok').textContent = mode === 'edit' ? 'Guardar' : 'Añadir';
-  for (const el of [$('va-dlg-game'), $('va-dlg-song')]) { el.readOnly = false; el.style.boxShadow = ''; const t = el.parentElement.querySelector('.va-lock-tag'); if (t) t.remove(); }
+  for (const field of INFO) $(`va-dlg-${field}`).value = '';
+  for (const el of [$('va-dlg-game'), $('va-dlg-song'), ...INFO.map(field => $(`va-dlg-${field}`))]) { el.readOnly = false; el.style.boxShadow = ''; const t = el.parentElement.querySelector('.va-lock-tag'); if (t) t.remove(); }
   $('va-dlg-game').value = game;
   $('va-dlg-song').value = song;
   setAliasRows(String(aliases || '').split(',').map(s => s.trim()).filter(Boolean));
-  if (mode === 'edit' && mini) { editSession = id; editFresh = true; socket.emit('vaEditOpen', { id }); }
+  if (mode === 'edit') { editSession = id; editFresh = true; socket.emit('vaEditOpen', { id }); }
   dlg.hidden = false;
   $('va-dlg-game').focus();
 }
@@ -358,7 +361,7 @@ $('va-dlg-cancel').addEventListener('click', closeDlg);
 $('va-dlg-ok').addEventListener('click', () => {
   const game = $('va-dlg-game').value.trim(), song = $('va-dlg-song').value.trim(), aliases = aliasValues();
   if (!game || !song) return;
-  if (editId !== null) { socket.emit('vaRename', { id: editId, game, song, aliases }); return closeDlg(); }
+  if (editId !== null) { socket.emit('vaRename', { id: editId, game, song, aliases, ...Object.fromEntries(INFO.map(field => [field, $(`va-dlg-${field}`).value])) }); return closeDlg(); }
   if (!track || busy || !audio.src) return;
   busy = true;
   renderMeta();

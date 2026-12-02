@@ -174,6 +174,50 @@
       puff(ball.x, ball.y, 10 + Math.round(ball.r * 0.6), 260 + ball.r * 6);
     }
 
+    let audio = null, lastSound = 0;
+    const wake = () => {
+      if (!audio) { try { audio = new (window.AudioContext || window.webkitAudioContext)(); } catch (err) { audio = null; } }
+    };
+    function sound(thrown, size) {
+      const now = performance.now();
+      if (!audio || audio.state !== 'running' || now - lastSound < 50) return;
+      lastSound = now;
+      const t = audio.currentTime, len = thrown ? 0.17 : 0.22;
+      const buffer = audio.createBuffer(1, Math.ceil(audio.sampleRate * len), audio.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / data.length) ** (thrown ? 1.3 : 2.6);
+      const noise = audio.createBufferSource();
+      noise.buffer = buffer;
+      const filter = audio.createBiquadFilter();
+      const gain = audio.createGain();
+      if (thrown) {
+        filter.type = 'bandpass';
+        filter.Q.value = 0.8;
+        filter.frequency.setValueAtTime(420, t);
+        filter.frequency.exponentialRampToValueAtTime(1800, t + len);
+        gain.gain.value = 0.2;
+      } else {
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(1700 - size * 24, t);
+        filter.frequency.exponentialRampToValueAtTime(240, t + len);
+        gain.gain.value = 0.42;
+        const thump = audio.createOscillator();
+        const body = audio.createGain();
+        thump.frequency.setValueAtTime(165 - size * 1.5, t);
+        thump.frequency.exponentialRampToValueAtTime(52, t + 0.13);
+        body.gain.setValueAtTime(0.34, t);
+        body.gain.exponentialRampToValueAtTime(0.001, t + 0.15);
+        thump.connect(body);
+        body.connect(audio.destination);
+        thump.start(t);
+        thump.stop(t + 0.16);
+      }
+      noise.connect(filter);
+      filter.connect(gain);
+      gain.connect(audio.destination);
+      noise.start(t);
+    }
+
     function launch(owner, id, x, y, vx, vy, r) {
       const ball = { owner, id, x, y, vx, vy, r, rot: rand(0, TAU), spin: rand(-9, 9), hits: 0, age: 0, dead: false };
       balls.push(ball);
@@ -193,6 +237,7 @@
       const out = Math.min(THROW_MAX, speed * THROW_GAIN) / speed;
       const shot = { id: Math.floor(Math.random() * 1e9), x: p.x + BALL_OFFSET_X, y: p.y + BALL_OFFSET_Y, vx: vx * out, vy: vy * out, r };
       launch(me() || '', shot.id, shot.x, shot.y, shot.vx, shot.vy, shot.r);
+      sound(true, r);
       held.travel = 0;
       held.thrownAt = performance.now();
       if (socket && view.game) {
@@ -296,6 +341,7 @@
       const tx = ball.x, ty = ball.y;
       ball.hits++;
       puff(tx, ty, 7, 190);
+      sound(false, ball.r);
       mark(box, tx, ty, ball.r);
       if (ball.hits >= 3 || Math.hypot(ball.vx, ball.vy) < 170) burst(ball);
       report(ball, tx, ty);
@@ -351,6 +397,7 @@
             }
             b.spin = rand(-9, 9);
             b.hits++;
+            sound(false, b.r);
             puff(b.x - nx * b.r, b.y - ny * b.r, 8, 220);
             if (b.hits >= 3) burst(b);
             report(b, b.x, b.y);
@@ -380,6 +427,7 @@
             }
             if (!j1) continue;
             puff((a.x + b.x) / 2, (a.y + b.y) / 2, 9, 230);
+            sound(false, (a.r + b.r) / 2);
             if (ownA) {
               a.vx -= j1 / ma * nx;
               a.vy -= j1 / ma * ny;
@@ -568,12 +616,14 @@
         if (!view.game || !username || username === me()) return;
         seat(username).r = 0;
         launch(username, id, x, y, vx, vy, r);
+        sound(true, r);
       });
       socket.on('vgmSnowHit', ({ username, id, x, y, vx, vy, r, hits, dead, tx, ty }) => {
         if (!view.game || !username || username === me()) return;
         const ball = balls.find(b => b.owner === username && b.id === id && !b.dead) || launch(username, id, x, y, vx, vy, r);
         Object.assign(ball, { x, y, vx, vy, hits });
         ball.spin = rand(-9, 9);
+        sound(false, r);
         puff(tx, ty, 7, 190);
         const box = nearest(tx, ty, r + 45);
         if (box) mark(box, tx, ty, r);
@@ -584,6 +634,8 @@
     resize();
     window.addEventListener('resize', resize);
     window.addEventListener('pointermove', onMove, { passive: true });
+    window.addEventListener('pointerdown', wake);
+    window.addEventListener('keydown', wake);
     import(new URL('js/core/index.js', document.baseURI).href).then(m => {
       socket = m.socketManager.connect();
       if (socket) listen();

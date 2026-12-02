@@ -144,6 +144,9 @@
 
 .va-dlg { position: absolute; inset: 0; z-index: 5; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, .35); }
 .va-dlg[hidden] { display: none; }
+.va-dlg-info { display: grid; grid-template-columns: 130px 1fr; gap: 10px; }
+.va-dlg-wide { grid-column: 1 / -1; }
+.va-dlg:not([data-mode="edit"]) .va-dlg-info { display: none; }
 .va-dlg-win { width: 520px; box-shadow: 0 5px 25px rgba(0, 0, 0, .5); }
 .va-dlg-body { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; }
 .va-dlg-body input[type="text"] { width: 100%; box-sizing: border-box; font-family: var(--font-family); font-size: 12px; min-height: 24px; padding: 4px 8px; }
@@ -166,3 +169,4 @@
 .va-mini .va-dlg-win { position: absolute; inset: 0; width: auto; display: flex; flex-direction: column; box-shadow: none; }
 .va-mini .va-dlg-body { flex: 1; }
 .va-mini .va-dlg-btns { margin-top: auto; }
+.va-dlg-info .field-row-stacked { margin-top: 0; }

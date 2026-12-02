@@ -42,3 +42,46 @@ html.christmas .vgm-stage > .window::before {
 html.christmas .xmas-hit {
   animation: xmas-hit 0.35s ease-out;
 }
+
+html.christmas .msn-player-list li,
+html.christmas .hub-user,
+html.christmas .msn-sidebar-user {
+  position: relative;
+}
+
+html.christmas .chat-msg:has(> .msg-avatar)::before,
+html.christmas .msn-player-list li:has(> .player-avatar-small)::before,
+html.christmas .hub-user::before,
+html.christmas .msn-sidebar-user::before {
+  content: '';
+  position: absolute;
+  left: -4px;
+  top: -11px;
+  width: 24px;
+  height: 21px;
+  z-index: 2;
+  background: url('../christmas/hat.svg') center / contain no-repeat;
+  transform: rotate(-13deg);
+  pointer-events: none;
+}
+
+html.christmas .msn-player-list li:has(> .player-avatar-small)::before {
+  left: 5px;
+  top: -5px;
+  width: 21px;
+  height: 18px;
+}
+
+html.christmas .hub-user::before {
+  left: 0;
+  top: -22px;
+  width: 54px;
+  height: 47px;
+}
+
+html.christmas .msn-sidebar-user::before {
+  left: 38px;
+  top: -28px;
+  width: 70px;
+  height: 60px;
+}

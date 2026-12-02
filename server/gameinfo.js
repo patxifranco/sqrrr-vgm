@@ -53,6 +53,11 @@ function get(game) {
   return cache[key(game)] || null;
 }
 
+function set(game, info) {
+  cache[key(game)] = info;
+  fs.writeFile(FILE, JSON.stringify(cache, null, 2), () => {});
+}
+
 function fetchInfo(game, aliases = []) {
   const k = key(game);
   if (!k || cache[k]) return Promise.resolve(cache[k] || null);
@@ -66,4 +71,4 @@ function fetchInfo(game, aliases = []) {
   return pending.get(k);
 }
 
-module.exports = { get, fetchInfo, lookup };
+module.exports = { get, set, fetchInfo, lookup };
