@@ -203,6 +203,7 @@ function createLobby(roomCode) {
 const { COLORS, DEFAULT_COLOR, ytFirstVideo } = require('./tierlist');
 const discord = require('../discord');
 const { coverThumb } = require('./vgmadd');
+const COVER_SIZE = 64, COVER_CHUNK = 8;
 const gameInfo = require('../gameinfo');
 const recordTime = (records, song) => ((song && records && records[`${song.game} - ${song.song}`]) || {}).time ?? null;
 async function sendCover(roomCode, lobby, song, saveSongs) {
@@ -214,10 +215,28 @@ async function sendCover(roomCode, lobby, song, saveSongs) {
     }
   }
   if (!song.cover) return;
-  const thumb = await coverThumb(song.cover);
-  if (!thumb || lobby.currentSong !== song || !lobby.roundActive) return;
+  const gray = await coverThumb(song.cover);
+  if (!gray || lobby.currentSong !== song || !lobby.roundActive) return;
+  const { thumb, order } = scramble(gray);
   lobby.coverThumb = thumb;
+  lobby.coverOrder = order;
   _io.to(roomCode).emit('roundCover', { thumb });
+}
+function scramble(gray) {
+  const side = COVER_SIZE / COVER_CHUNK;
+  const order = Array.from({ length: side * side }, (_, i) => i);
+  for (let i = order.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [order[i], order[j]] = [order[j], order[i]];
+  }
+  const out = Buffer.alloc(gray.length);
+  order.forEach((from, to) => {
+    for (let row = 0; row < COVER_CHUNK; row++) {
+      const start = (Math.floor(from / side) * COVER_CHUNK + row) * COVER_SIZE + (from % side) * COVER_CHUNK;
+      gray.copy(out, (Math.floor(to / side) * COVER_CHUNK + row) * COVER_SIZE + (to % side) * COVER_CHUNK, start, start + COVER_CHUNK);
+    }
+  });
+  return { thumb: out.toString('base64'), order };
 }
 function getPlayerList(lobbies, roomCode) {
   const lobby = lobbies[roomCode];
@@ -379,7 +398,7 @@ function startAutoPlayCountdown(roomCode, context) {
   const tiersHtml = `<span class="reveal-tiers" data-song="${cur.id}">${TIERS.map(t => `<button class="tier-vote" data-tier="${t}" style="--tc:${TIER_COLORS[t]}">${t}<b>${tally(t) || ''}</b></button>`).join('')}</span>`;
   const actions = `<span class="reveal-votes" data-song="${cur.id}"><button class="vote-up">&#x1F44D; <b>0</b></button><button class="vote-down">&#x1F44E; <b>0</b></button><button class="vgm-pause" title="Pausa">&#x23F8;</button></span>${tiersHtml}`;
 
-  _io.to(roomCode).emit('songReveal', { title, lines, actions, cover: cur.cover || '', info: gameInfo.get(cur.game) });
+  _io.to(roomCode).emit('songReveal', { title, lines, actions, cover: cur.cover || '', order: lobby.coverOrder || null, info: gameInfo.get(cur.game) });
 
   addToChatHistory(roomCode, {
     sender: 'SQRRR',
@@ -444,6 +463,7 @@ function startNextRound(roomCode, context) {
   lobby.isExtended = false;
   lobby.currentSong = song;
   lobby.coverThumb = null;
+  lobby.coverOrder = null;
   lobby.currentAudioToken = generateAudioToken(song.file);
   lobby.roundStartTime = Date.now();
   lobby.roundActive = true;
@@ -511,7 +531,19 @@ function setupHandlers(io, socket, context) {
     if (!room || !username || !data || Date.now() - lastSnowThrow < 300) return;
     lastSnowThrow = Date.now();
     const within = (v, limit) => Math.max(-limit, Math.min(limit, +v || 0));
-    socket.to(room).emit('vgmSnowThrow', { username, x: within(data.x, 4000), y: within(data.y, 4000), vx: within(data.vx, 3000), vy: within(data.vy, 3000), r: Math.max(4, Math.min(40, +data.r || 0)) });
+    socket.to(room).emit('vgmSnowThrow', { username, id: +data.id || 0, x: within(data.x, 4000), y: within(data.y, 4000), vx: within(data.vx, 3000), vy: within(data.vy, 3000), r: Math.max(4, Math.min(40, +data.r || 0)) });
+  });
+
+  socket.on('vgmSnowHit', (data) => {
+    const room = getCurrentRoom();
+    const username = getLoggedInUsername();
+    if (!room || !username || !data) return;
+    const within = (v, limit) => Math.max(-limit, Math.min(limit, +v || 0));
+    socket.to(room).emit('vgmSnowHit', {
+      username, id: +data.id || 0, hits: within(data.hits, 9), dead: !!data.dead,
+      x: within(data.x, 4000), y: within(data.y, 4000), vx: within(data.vx, 6000), vy: within(data.vy, 6000),
+      tx: within(data.tx, 4000), ty: within(data.ty, 4000), r: Math.max(4, Math.min(40, +data.r || 0))
+    });
   });
 
   socket.on('joinVGM', () => {

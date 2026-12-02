@@ -117,6 +117,7 @@ const COVER_CHUNKS = 8;
 const COVER_FILL_MS = 13000;
 const COVER_CLEAR_MS = 20000;
 const COVER_STEP_MS = 500;
+const COVER_REORDER_MS = 1100;
 
 function shuffled(count, seed) {
   let a = seed >>> 0;
@@ -352,46 +353,51 @@ class VGMChat {
   }
 
   setCover(thumb) {
-    const transfer = this._transfer;
-    if (!transfer) return;
-    const img = new Image();
-    img.onload = () => {
-      if (this._transfer !== transfer) return;
-      const count = COVER_CHUNKS * COVER_CHUNKS;
-      const mips = [1, 2, 4, 8].map(detail => {
-        const mip = document.createElement('canvas');
-        mip.width = mip.height = COVER_CHUNKS * detail;
-        const ctx = mip.getContext('2d');
-        ctx.imageSmoothingQuality = 'high';
-        ctx.drawImage(img, 0, 0, mip.width, mip.height);
-        return mip;
-      });
-      const fillAt = [];
-      const clearAt = [];
-      shuffled(count, this._seed).forEach((chunk, turn) => { fillAt[chunk] = (turn + 1) / count * COVER_FILL_MS; });
-      shuffled(count, this._seed + 1).forEach((chunk, turn) => { clearAt[chunk] = COVER_FILL_MS + turn / count * (COVER_CLEAR_MS - COVER_FILL_MS - COVER_STEP_MS * 3); });
-      this._cover = { mips, fillAt, clearAt };
-      this._drawCover();
-    };
-    img.src = `data:image/png;base64,${thumb}`;
+    if (!this._transfer) return;
+    const gray = Uint8Array.from(atob(thumb), ch => ch.charCodeAt(0));
+    if (gray.length !== COVER_SIZE * COVER_SIZE) return;
+    const image = new ImageData(COVER_SIZE, COVER_SIZE);
+    gray.forEach((v, i) => image.data.set([v, v, v, 255], i * 4));
+    const base = document.createElement('canvas');
+    base.width = base.height = COVER_SIZE;
+    base.getContext('2d').putImageData(image, 0, 0);
+    const count = COVER_CHUNKS * COVER_CHUNKS;
+    const mips = [1, 2, 4, 8].map(detail => {
+      const mip = document.createElement('canvas');
+      mip.width = mip.height = COVER_CHUNKS * detail;
+      const ctx = mip.getContext('2d');
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(base, 0, 0, mip.width, mip.height);
+      return mip;
+    });
+    const fillAt = [];
+    const clearAt = [];
+    shuffled(count, this._seed).forEach((chunk, turn) => { fillAt[chunk] = (turn + 1) / count * COVER_FILL_MS; });
+    shuffled(count, this._seed + 1).forEach((chunk, turn) => { clearAt[chunk] = COVER_FILL_MS + turn / count * (COVER_CLEAR_MS - COVER_FILL_MS - COVER_STEP_MS * 3); });
+    this._cover = { mips, fillAt, clearAt, order: null, reorderAt: 0 };
+    this._drawCover();
   }
 
   _drawCover() {
     const canvas = this._transfer && this._transfer.querySelector('.msn-file-cover canvas');
     if (!canvas || !this._cover) return;
-    const { mips, fillAt, clearAt } = this._cover;
+    const { mips, fillAt, clearAt, order, reorderAt } = this._cover;
     const elapsed = Date.now() - this._startedAt;
+    const moved = order ? Math.min(1, (Date.now() - reorderAt) / COVER_REORDER_MS) : 0;
+    const glide = moved * moved * (3 - 2 * moved);
     const side = COVER_SIZE / COVER_CHUNKS;
     const ctx = canvas.getContext('2d');
     ctx.imageSmoothingEnabled = false;
     ctx.clearRect(0, 0, COVER_SIZE, COVER_SIZE);
     for (let chunk = 0; chunk < fillAt.length; chunk++) {
-      if (elapsed < fillAt[chunk]) continue;
-      const step = Math.min(3, Math.max(0, Math.floor((elapsed - clearAt[chunk]) / COVER_STEP_MS)));
+      if (!order && elapsed < fillAt[chunk]) continue;
+      const step = order ? 3 : Math.min(3, Math.max(0, Math.floor((elapsed - clearAt[chunk]) / COVER_STEP_MS)));
       const detail = 1 << step;
       const x = chunk % COVER_CHUNKS;
       const y = Math.floor(chunk / COVER_CHUNKS);
-      ctx.drawImage(mips[step], x * detail, y * detail, detail, detail, x * side, y * side, side, side);
+      const toX = order ? x + (order[chunk] % COVER_CHUNKS - x) * glide : x;
+      const toY = order ? y + (Math.floor(order[chunk] / COVER_CHUNKS) - y) * glide : y;
+      ctx.drawImage(mips[step], x * detail, y * detail, detail, detail, toX * side, toY * side, side, side);
     }
     canvas.hidden = false;
   }
@@ -416,19 +422,36 @@ class VGMChat {
     mark.title = this._recordTime ? `Récord: ${this._recordTime.toFixed(2)} s` : '';
   }
 
-  reveal({ title, lines = [], actions = '', cover, info } = {}) {
+  reveal({ title, lines = [], actions = '', cover, order, info } = {}) {
     if (!this._transfer) this.addFileTransfer(100);
     this._transfer.querySelector('.msn-file-transfer').classList.add('revealed');
     this._fileNameElement.innerHTML = title;
     const buttons = this._transfer.querySelector('.msn-file-actions');
     buttons.innerHTML = actions;
     buttons.hidden = !actions;
+    const frame = this._transfer.querySelector('.msn-file-cover');
+    const puzzle = this._cover;
+    const img = document.createElement('img');
+    img.className = 'reveal-cover';
+    img.alt = '';
+    let loaded = false;
+    let solved = !(puzzle && Array.isArray(order) && order.length === puzzle.fillAt.length);
+    const show = () => { if (loaded && solved) frame.appendChild(img); };
     if (cover) {
-      const img = document.createElement('img');
-      img.className = 'reveal-cover';
-      img.alt = '';
-      img.addEventListener('load', () => this._transfer && this._transfer.querySelector('.msn-file-cover').replaceChildren(img), { once: true });
+      img.addEventListener('load', () => { loaded = true; show(); }, { once: true });
       img.src = cover;
+    }
+    if (!solved) {
+      puzzle.order = order;
+      puzzle.reorderAt = Date.now();
+      const tick = () => {
+        if (this._cover !== puzzle) return;
+        this._drawCover();
+        if (Date.now() - puzzle.reorderAt < COVER_REORDER_MS + 350) return requestAnimationFrame(tick);
+        solved = true;
+        show();
+      };
+      requestAnimationFrame(tick);
     }
     const { date, composers = [], platforms = [] } = info || {};
     const fact = (label, value) => value ? `<span><b>${label}:</b> ${escapeHtml(value)}</span>` : '';

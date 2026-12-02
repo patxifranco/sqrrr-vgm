@@ -13,6 +13,7 @@
   const BALL_MAX = 30, BALL_MIN_THROW = 10, BALL_OFFSET_X = 16, BALL_OFFSET_Y = 28;
   const THROW_SPEED = 4000, THROW_GAIN = 0.42, THROW_MAX = 2500, THROW_COOLDOWN = 450;
   const PULL_RADIUS = 190, PULL = 2600;
+  const HAND_PUSH = 1500;
   const STORM_MS = 6500;
   const AVATARS = 'img[class*="avatar"]';
   const rand = (a, b) => a + Math.random() * (b - a);
@@ -173,9 +174,16 @@
       puff(ball.x, ball.y, 10 + Math.round(ball.r * 0.6), 260 + ball.r * 6);
     }
 
-    function launch(owner, x, y, vx, vy, r) {
-      balls.push({ owner, x, y, vx, vy, r, rot: rand(0, TAU), spin: rand(-9, 9), hits: 0, age: 0, dead: false });
+    function launch(owner, id, x, y, vx, vy, r) {
+      const ball = { owner, id, x, y, vx, vy, r, rot: rand(0, TAU), spin: rand(-9, 9), hits: 0, age: 0, dead: false };
+      balls.push(ball);
       if (balls.length > 40) balls.shift();
+      return ball;
+    }
+
+    const own = ball => !view.game || ball.owner === (me() || '');
+    function report(ball, tx, ty) {
+      if (socket && view.game) socket.emit('vgmSnowHit', { id: ball.id, x: ball.x, y: ball.y, vx: ball.vx, vy: ball.vy, r: ball.r, hits: ball.hits, dead: ball.dead, tx, ty });
     }
 
     function throwMine(vx, vy) {
@@ -183,8 +191,8 @@
       const p = toWorld(pointer.x, pointer.y);
       const speed = Math.hypot(vx, vy);
       const out = Math.min(THROW_MAX, speed * THROW_GAIN) / speed;
-      const shot = { x: p.x + BALL_OFFSET_X, y: p.y + BALL_OFFSET_Y, vx: vx * out, vy: vy * out, r };
-      launch(me() || '', shot.x, shot.y, shot.vx, shot.vy, shot.r);
+      const shot = { id: Math.floor(Math.random() * 1e9), x: p.x + BALL_OFFSET_X, y: p.y + BALL_OFFSET_Y, vx: vx * out, vy: vy * out, r };
+      launch(me() || '', shot.id, shot.x, shot.y, shot.vx, shot.vy, shot.r);
       held.travel = 0;
       held.thrownAt = performance.now();
       if (socket && view.game) {
@@ -276,15 +284,30 @@
       return true;
     }
 
-    function hitAvatar(ball, box) {
-      ball.hits++;
-      puff(ball.x, ball.y, 7, 190);
-      splats.push({ el: box.el, fx: clamp((ball.x - box.x) / box.w, 0.15, 0.85), fy: clamp((ball.y - box.y) / box.h, 0.15, 0.85), size: clamp(ball.r / 30, 0.45, 1), age: 0, seed: Math.random() * 1000 });
+    function mark(box, x, y, r) {
+      splats.push({ el: box.el, fx: clamp((x - box.x) / box.w, 0.15, 0.85), fy: clamp((y - box.y) / box.h, 0.15, 0.85), size: clamp(r / 30, 0.45, 1), age: 0, seed: Math.random() * 1000 });
       if (splats.length > 30) splats.shift();
       box.el.classList.remove('xmas-hit');
       void box.el.offsetWidth;
       box.el.classList.add('xmas-hit');
+    }
+
+    function hitAvatar(ball, box) {
+      const tx = ball.x, ty = ball.y;
+      ball.hits++;
+      puff(tx, ty, 7, 190);
+      mark(box, tx, ty, ball.r);
       if (ball.hits >= 3 || Math.hypot(ball.vx, ball.vy) < 170) burst(ball);
+      report(ball, tx, ty);
+    }
+
+    function nearest(x, y, reach) {
+      let best = null, bestDist = reach;
+      for (const box of colliders) {
+        const dist = Math.hypot(x - clamp(x, box.x, box.x + box.w), y - clamp(y, box.y, box.y + box.h));
+        if (dist < bestDist) { best = box; bestDist = dist; }
+      }
+      return best;
     }
 
     function heldBalls() {
@@ -292,10 +315,13 @@
       const mine = heldRadius(held.travel);
       if (mine > 0 && pointer.seen) {
         const p = toWorld(pointer.x, pointer.y);
-        list.push({ owner: me() || '', mine: true, x: p.x + BALL_OFFSET_X, y: p.y + BALL_OFFSET_Y, r: mine, rot: held.rot });
+        const trail = pointer.trail, a = trail[0], b = trail[trail.length - 1];
+        const fresh = b && performance.now() - b.t < 90 && b.t > a.t;
+        const span = fresh ? (b.t - a.t) / 1000 : 1;
+        list.push({ owner: me() || '', x: p.x + BALL_OFFSET_X, y: p.y + BALL_OFFSET_Y, vx: fresh ? (b.x - a.x) / span : 0, vy: fresh ? (b.y - a.y) / span : 0, r: mine, rot: held.rot });
       }
       for (const [name, o] of Object.entries(remote)) {
-        if (o.r > 0 && o.seen) list.push({ owner: name, state: o, x: o.x + BALL_OFFSET_X, y: o.y + BALL_OFFSET_Y, r: o.r, rot: o.rot });
+        if (o.r > 0 && o.seen) list.push({ owner: name, x: o.x + BALL_OFFSET_X, y: o.y + BALL_OFFSET_Y, vx: o.vx, vy: o.vy, r: o.r, rot: o.rot });
       }
       return list;
     }
@@ -308,14 +334,26 @@
           b.vy += GRAVITY * h;
           b.x += b.vx * h;
           b.y += b.vy * h;
+          if (!own(b)) continue;
           for (const box of colliders) if (hitBox(b, box)) { hitAvatar(b, box); if (b.dead) break; }
           if (b.dead) continue;
           for (const other of inHand) {
-            if (other.owner === b.owner || Math.hypot(other.x - b.x, other.y - b.y) > other.r + b.r) continue;
-            burst(b);
-            puff(other.x, other.y, 9, 220);
-            if (other.mine) held.travel = 0; else other.state.r = 0;
-            other.r = 0;
+            if (other.owner === b.owner && b.age < 0.35) continue;
+            const dx = b.x - other.x, dy = b.y - other.y, dist = Math.hypot(dx, dy), gap = other.r + b.r - dist;
+            if (gap <= 0 || dist < 0.001) continue;
+            const nx = dx / dist, ny = dy / dist;
+            b.x += nx * gap;
+            b.y += ny * gap;
+            const closing = (b.vx - clamp(other.vx, -HAND_PUSH, HAND_PUSH)) * nx + (b.vy - clamp(other.vy, -HAND_PUSH, HAND_PUSH)) * ny;
+            if (closing < 0) {
+              b.vx -= 1.7 * closing * nx;
+              b.vy -= 1.7 * closing * ny;
+            }
+            b.spin = rand(-9, 9);
+            b.hits++;
+            puff(b.x - nx * b.r, b.y - ny * b.r, 8, 220);
+            if (b.hits >= 3) burst(b);
+            report(b, b.x, b.y);
             break;
           }
         }
@@ -327,19 +365,33 @@
             if (b.dead) continue;
             const dx = b.x - a.x, dy = b.y - a.y, dist = Math.hypot(dx, dy), gap = a.r + b.r - dist;
             if (gap <= 0 || dist < 0.001) continue;
+            const ownA = own(a), ownB = own(b);
+            if (!ownA && !ownB) continue;
             const nx = dx / dist, ny = dy / dist, ma = a.r * a.r, mb = b.r * b.r;
-            a.x -= nx * gap * mb / (ma + mb);
-            a.y -= ny * gap * mb / (ma + mb);
-            b.x += nx * gap * ma / (ma + mb);
-            b.y += ny * gap * ma / (ma + mb);
             const closing = (a.vx - b.vx) * nx + (a.vy - b.vy) * ny;
-            if (closing <= 0) continue;
-            const j1 = 1.7 * closing / (1 / ma + 1 / mb);
-            a.vx -= j1 / ma * nx; a.vy -= j1 / ma * ny;
-            b.vx += j1 / mb * nx; b.vy += j1 / mb * ny;
+            const j1 = closing > 0 ? 1.7 * closing / (1 / ma + 1 / mb) : 0;
+            if (ownA) {
+              a.x -= nx * gap * mb / (ma + mb);
+              a.y -= ny * gap * mb / (ma + mb);
+            }
+            if (ownB) {
+              b.x += nx * gap * ma / (ma + mb);
+              b.y += ny * gap * ma / (ma + mb);
+            }
+            if (!j1) continue;
             puff((a.x + b.x) / 2, (a.y + b.y) / 2, 9, 230);
-            if (++a.hits >= 3) burst(a);
-            if (++b.hits >= 3) burst(b);
+            if (ownA) {
+              a.vx -= j1 / ma * nx;
+              a.vy -= j1 / ma * ny;
+              if (++a.hits >= 3) burst(a);
+              report(a, a.x, a.y);
+            }
+            if (ownB) {
+              b.vx += j1 / mb * nx;
+              b.vy += j1 / mb * ny;
+              if (++b.hits >= 3) burst(b);
+              report(b, b.x, b.y);
+            }
           }
         }
       }
@@ -474,6 +526,8 @@
           if (!o.seen) continue;
           const ease = 1 - Math.exp(-dt * 30);
           const step = Math.hypot(o.tx - o.x, o.ty - o.y) * ease;
+          o.vx = (o.tx - o.x) * ease / dt;
+          o.vy = (o.ty - o.y) * ease / dt;
           o.x += (o.tx - o.x) * ease;
           o.y += (o.ty - o.y) * ease;
           o.rot += step / 26;
@@ -496,7 +550,7 @@
       }
     }
 
-    const seat = name => remote[name] || (remote[name] = { x: 0, y: 0, tx: 0, ty: 0, r: 0, rot: 0, seen: false });
+    const seat = name => remote[name] || (remote[name] = { x: 0, y: 0, tx: 0, ty: 0, vx: 0, vy: 0, r: 0, rot: 0, seen: false });
     function listen() {
       socket.on('nudgeReceived', blizzard);
       socket.on('vgmCursor', ({ username, x, y, gone }) => {
@@ -510,10 +564,20 @@
       socket.on('vgmSnow', ({ username, r }) => {
         if (view.game && username && username !== me()) seat(username).r = r;
       });
-      socket.on('vgmSnowThrow', ({ username, x, y, vx, vy, r }) => {
+      socket.on('vgmSnowThrow', ({ username, id, x, y, vx, vy, r }) => {
         if (!view.game || !username || username === me()) return;
         seat(username).r = 0;
-        launch(username, x, y, vx, vy, r);
+        launch(username, id, x, y, vx, vy, r);
+      });
+      socket.on('vgmSnowHit', ({ username, id, x, y, vx, vy, r, hits, dead, tx, ty }) => {
+        if (!view.game || !username || username === me()) return;
+        const ball = balls.find(b => b.owner === username && b.id === id && !b.dead) || launch(username, id, x, y, vx, vy, r);
+        Object.assign(ball, { x, y, vx, vy, hits });
+        ball.spin = rand(-9, 9);
+        puff(tx, ty, 7, 190);
+        const box = nearest(tx, ty, r + 45);
+        if (box) mark(box, tx, ty, r);
+        if (dead) burst(ball);
       });
     }
 
