@@ -100,3 +100,7 @@ html.christmas .msn-sidebar-user::before {
   width: 70px;
   height: 60px;
 }
+
+.christmas img[src="nosbemo.jpg"] {
+  content: url("../nosbemonavidad.jpg");
+}
