@@ -23,6 +23,14 @@
   display: block;
 }
 
+.wm9-buttons {
+  position: absolute;
+  left: calc(12 * var(--s));
+  bottom: 0;
+  width: calc(100% - 12 * var(--s));
+  height: calc(60 * var(--s));
+}
+
 .wm9.playing .wm9-ico-play,
 .wm9:not(.playing) .wm9-ico-pause {
   display: none;
