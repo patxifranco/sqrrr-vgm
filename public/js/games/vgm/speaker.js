@@ -1,12 +1,14 @@
 const STAGE_W = 1920, STAGE_H = 1080;
 const MARGIN = 90;
 const RATE = 60, SUBSTEPS = 4, SECONDS = 70;
-const SPEED_MIN = 500, SPEED_MAX = 2300;
+const SPEED_MIN = 1300, SPEED_MAX = 4600;
 const TURN_MIN = 0.12, TURN_MAX = 0.6;
 const STALL_CHANCE = 0.14;
-const STEER = 22;
+const STEER = 32;
 const HOLD = 0.35;
-const NEAR = 240;
+const NEAR = 110;
+const REACH = 160;
+const REPORT = 250;
 const FLOOR = 0.04;
 const PAN_WIDTH = 520;
 const WET = 0.35;
@@ -19,6 +21,9 @@ let box = null;
 let path = null;
 let origin = 0;
 let frame = 0;
+let seen = 0;
+let followed = 0;
+let reported = 0;
 
 function random(seed) {
   let a = seed >>> 0;
@@ -112,11 +117,18 @@ function mix(volume, reverb, side) {
 
 function tick() {
   if (!box) return;
-  const p = at(path, (performance.now() - origin) / 1000);
+  const now = performance.now();
+  const p = at(path, (now - origin) / 1000);
   box.style.transform = `translate(${p.x}px, ${p.y}px)`;
   const distance = Math.hypot(p.x - mouse.x, p.y - mouse.y);
   const volume = Math.max(FLOOR, 1 / (1 + (distance / NEAR) ** 2));
   mix(volume, WET * Math.sqrt(volume), Math.max(-1, Math.min(1, (p.x - mouse.x) / PAN_WIDTH)));
+  followed += Math.min(100, now - seen) / (1 + (distance / REACH) ** 2);
+  seen = now;
+  if (now - reported > REPORT && vgmSpeaker.report) {
+    reported = now;
+    vgmSpeaker.report(followed / Math.max(1, now - origin));
+  }
   frame = requestAnimationFrame(tick);
 }
 
@@ -128,12 +140,16 @@ document.addEventListener('mousemove', (e) => {
 });
 
 export const vgmSpeaker = {
+  report: null,
   start(round, audio) {
     this.stop();
     if (!round) return;
     wire(audio);
     path = plan(round.seed);
     origin = performance.now() - (round.elapsed || 0);
+    seen = performance.now();
+    followed = 0;
+    reported = seen;
     box = document.createElement('div');
     box.className = 'vgm-speaker';
     box.innerHTML = '<img src="wmp/speaker.svg" alt="">';

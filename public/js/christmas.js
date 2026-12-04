@@ -250,7 +250,9 @@
       if (view.off) return;
       const now = performance.now();
       const p = toWorld(e.clientX, e.clientY);
-      if (pointer.seen) {
+      const busy = !!document.querySelector('.vgm-speaker');
+      if (busy) held.travel = 0;
+      else if (pointer.seen) {
         const last = toWorld(pointer.x, pointer.y);
         const step = Math.hypot(p.x - last.x, p.y - last.y);
         if (step < 400) {
@@ -266,7 +268,7 @@
       while (trail.length > 2 && now - trail[0].t > 70) trail.shift();
       const first = trail[0];
       const dt = (now - first.t) / 1000;
-      if (dt < 0.025 || now - held.thrownAt < THROW_COOLDOWN || heldRadius(held.travel) < BALL_MIN_THROW) return;
+      if (busy || dt < 0.025 || now - held.thrownAt < THROW_COOLDOWN || heldRadius(held.travel) < BALL_MIN_THROW) return;
       const vx = (p.x - first.x) / dt, vy = (p.y - first.y) / dt;
       if (Math.hypot(vx, vy) >= THROW_SPEED) throwMine(vx, vy);
     }

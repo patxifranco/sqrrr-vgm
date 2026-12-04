@@ -282,6 +282,11 @@ function endRound(roomCode, context) {
   lobby.roundActive = false;
   const gameName = lobby.currentSong.game;
   const songName = lobby.currentSong.song;
+  const follower = lobby.speaker ? Object.values(lobby.players).reduce((top, p) => p.followed > (top ? top.followed : 0) ? p : top, null) : null;
+  if (follower) {
+    follower.score += 1;
+    lobby.speaker.best = follower.name;
+  }
 
   Object.entries(lobby.players).forEach(([socketId, player]) => {
     if (player.bet) {
@@ -292,6 +297,7 @@ function endRound(roomCode, context) {
     let pointsEarned = 0;
     if (player.guessedGame) pointsEarned += lobby.backwards ? 2 : 1;
     if (player.gotSuperSonic) pointsEarned++;
+    if (player === follower) pointsEarned++;
 
     if (player.guessedGame) {
       player.streak++;
@@ -415,6 +421,13 @@ function startAutoPlayCountdown(roomCode, context) {
   const attr = v => String(v).replace(/&/g, '&amp;').replace(/"/g, '&quot;');
   const title = `<b>${cur.game} - ${cur.song}</b><button class="reveal-edit" data-id="${cur.id}" data-game="${attr(cur.game)}" data-name="${attr(cur.song)}" data-aliases="${attr((cur.aliases || []).join(', '))}" title="Corregir">&#x270E;</button>`;
   const lines = [];
+  if (lobby.speaker) {
+    const rows = Object.values(lobby.players).sort((a, b) => (b.followed || 0) - (a.followed || 0)).map(p => {
+      const percent = Math.round((p.followed || 0) * 100);
+      return `<span class="follow-row">${nameHtml(p.name)}<span class="follow-track"><span class="follow-fill" style="width:${percent}%;background-color:${COLORS[p.username] || DEFAULT_COLOR}"></span></span><b>${percent}%</b><span class="follow-win">${p.name === lobby.speaker.best ? '+1' : ''}</span></span>`;
+    });
+    lines.push(`<span class="follow">${rows.join('')}</span>`);
+  }
   if (record) {
     lines.push(`El récord${lobby.backwards ? ' al revés' : ''} es de ${nameHtml(record.player)} con <b>${record.time.toFixed(2)}</b> segundos`);
   }
@@ -491,6 +504,7 @@ function beginRound(roomCode, context, song, reversed, speaker) {
     player.gotSuperSonic = false;
     player.usedHintThisRound = false;
     player.closeGuesses = [];
+    player.followed = 0;
   });
 
   lobby.roundDuration = 20000;
@@ -556,6 +570,12 @@ function setupHandlers(io, socket, context) {
     const username = getLoggedInUsername();
     if (!room || !username || !pos) return;
     socket.to(room).volatile.emit('vgmCursor', { username, x: +pos.x || 0, y: +pos.y || 0 });
+  });
+
+  socket.on('vgmSpeakerScore', (value) => {
+    const lobby = lobbies[getCurrentRoom()];
+    const player = lobby && lobby.players[socket.id];
+    if (player && lobby.roundActive && lobby.speaker) player.followed = Math.min(1, Math.max(0, +value || 0));
   });
 
   socket.on('vgmSnow', (data) => {

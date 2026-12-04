@@ -1093,6 +1093,7 @@ socketManager.on('chatMessage', ({ system, message }) => {
   addMessage(chatMessages, message, system ? 'system-message' : '');
 });
 
+vgmSpeaker.report = score => socketManager.emit('vgmSpeakerScore', score);
 const roundPops = { backwards: document.getElementById('backwards-pop'), speaker: document.getElementById('speaker-pop') };
 let roundPopTimer = null;
 socketManager.on('roundIntro', ({ kind, duration = 4000 }) => {

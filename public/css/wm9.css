@@ -484,3 +484,39 @@
   0% { transform: scale(1.07); }
   100% { transform: scale(1); }
 }
+
+.follow {
+  display: grid;
+  grid-template-columns: max-content minmax(80px, 260px) max-content max-content;
+  gap: 3px 8px;
+  align-items: center;
+  margin: 2px 0 5px;
+}
+
+.follow-row {
+  display: contents;
+}
+
+.follow-track {
+  height: 11px;
+  border: 1px solid #4660b8;
+  border-radius: 3px;
+  background: linear-gradient(180deg, #c3cde9, #eef2fc);
+  overflow: hidden;
+}
+
+.follow-fill {
+  display: block;
+  height: 100%;
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0) 50%, rgba(0, 0, 0, 0.18));
+  animation: follow-grow 0.9s ease-out both;
+}
+
+.follow-win {
+  color: #1c7a1c;
+  font-weight: bold;
+}
+
+@keyframes follow-grow {
+  from { width: 0; }
+}
