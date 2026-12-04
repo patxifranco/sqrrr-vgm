@@ -2,7 +2,7 @@ const STAGE_W = 1920, STAGE_H = 1080;
 const MARGIN = 90;
 const RATE = 60, SUBSTEPS = 4, SECONDS = 70;
 const SPEED_MIN = 650, SPEED_MAX = 2300;
-const TURN_MIN = 0.2, TURN_MAX = 0.75;
+const TURN_MIN = 0.05, TURN_MAX = 0.75;
 const STALL_CHANCE = 0.14;
 const STEER = 28;
 const HOLD = 0.35;
