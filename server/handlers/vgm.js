@@ -294,6 +294,7 @@ function endRound(roomCode, context) {
     let pointsEarned = 0;
     if (player.guessedGame) pointsEarned += lobby.backwards ? 2 : 1;
     if (player.gotSuperSonic) pointsEarned++;
+    if (lobby.speaker && lobby.follower === player) pointsEarned++;
 
     if (player.guessedGame) {
       player.streak++;
@@ -474,9 +475,13 @@ function startNextRound(roomCode, context) {
 }
 
 function speakerAnswer(lobby) {
-  const rows = Object.values(lobby.players).sort((a, b) => (b.followed || 0) - (a.followed || 0)).map(p => {
+  const ranked = Object.values(lobby.players).sort((a, b) => (b.followed || 0) - (a.followed || 0));
+  const best = ranked[0] && ranked[0].followed > 0 ? ranked[0] : null;
+  if (best) best.score += 1;
+  lobby.follower = best;
+  const rows = ranked.map(p => {
     const percent = Math.round((p.followed || 0) * 100);
-    return `<span class="follow-row">${nameHtml(p.name)}<span class="follow-track"><span class="follow-fill" style="width:${percent}%;background-color:${COLORS[p.username] || DEFAULT_COLOR}"></span></span><b>${percent}%</b></span>`;
+    return `<span class="follow-row${p === best ? ' best' : ''}">${nameHtml(p.name)}<span class="follow-track"><span class="follow-fill" style="width:${percent}%;background-color:${COLORS[p.username] || DEFAULT_COLOR}"></span></span><b>${percent}%</b><span class="follow-win">${p === best ? '+1' : ''}</span></span>`;
   });
   const boxes = lobby.currentSong.game.trim().split(/\s+/).map(word => '<span class="hint-cell"></span>'.repeat([...word].length)).join('<i class="hint-gap"></i>');
   return `<span class="follow">${rows.join('')}</span><div class="speaker-ask">¿Qué juego era?</div><div class="hint-frame">${boxes}</div>`;
@@ -514,6 +519,7 @@ function beginRound(roomCode, context, song, reversed, speaker) {
   lobby.coverOrder = null;
   lobby.backwards = !!reversed;
   lobby.speaker = speaker ? { seed: Math.floor(Math.random() * 0x7fffffff), listen: SPEAKER_LISTEN } : null;
+  lobby.follower = null;
   lobby.sonicCount = 0;
   lobby.currentAudioToken = generateAudioToken(reversed || song.file);
   lobby.roundStartTime = Date.now();
@@ -541,7 +547,9 @@ function beginRound(roomCode, context, song, reversed, speaker) {
 
   const round = lobby.speaker;
   if (round) setTimeout(() => {
-    if (lobbies[roomCode] === lobby && lobby.roundActive && lobby.speaker === round) _io.to(roomCode).emit('speakerAnswer', { html: speakerAnswer(lobby) });
+    if (lobbies[roomCode] !== lobby || !lobby.roundActive || lobby.speaker !== round) return;
+    _io.to(roomCode).emit('speakerAnswer', { html: speakerAnswer(lobby) });
+    _io.to(roomCode).emit('playerList', getPlayerList(lobbies, roomCode));
   }, SPEAKER_LISTEN);
 }
 
