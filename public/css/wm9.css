@@ -126,12 +126,6 @@
   right: calc(13 * var(--s));
 }
 
-.wm9.reversed .wm9-title {
-  unicode-bidi: bidi-override;
-  direction: rtl;
-  text-align: left;
-}
-
 .wm9-seek {
   position: absolute;
   z-index: 3;

@@ -148,7 +148,7 @@ export const vgmPlayer = {
     recordTime = best;
     root.classList.add('playing');
     root.classList.toggle('reversed', backwards);
-    title.textContent = backwards ? '???.mp3 · AL REVÉS' : '???.mp3';
+    title.textContent = '???.mp3';
     this.progress(0);
     placeRecord();
   },
