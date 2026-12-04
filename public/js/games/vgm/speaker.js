@@ -10,7 +10,7 @@ const HEAR = 320;
 const REACH = 160;
 const REPORT = 250;
 const PAN_WIDTH = 520;
-const WET = 0.35;
+const WET = 0.22;
 const SMOOTH = 0.04;
 
 const stage = document.getElementById('vgm-stage');
