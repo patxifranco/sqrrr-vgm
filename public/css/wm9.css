@@ -42,6 +42,27 @@
   background: var(--xp-bg);
 }
 
+.wm9 .game-right {
+  width: 172px;
+  border-left-color: #1c2a66;
+  background: linear-gradient(180deg, #4654bd 0%, #3c4bb3 100%);
+}
+
+.wm9 .msn-sidebar-content {
+  padding: 4px;
+}
+
+.wm9 .msn-player-list li {
+  padding: 6px;
+  gap: 5px;
+}
+
+.wm9 .msn-player-list .player-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .wm9 .wm9-bar {
   flex: none;
   height: calc(24 * var(--s));
@@ -287,6 +308,7 @@
   width: calc(10 * var(--s));
   height: 100%;
   background: url('../wmp/volume-thumb.png') 0 0 / 100% 100% no-repeat;
+  filter: drop-shadow(0 1px 1px rgba(22, 40, 122, 0.55));
 }
 
 .wm9-volume input {
