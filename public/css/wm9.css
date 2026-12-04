@@ -238,3 +238,43 @@
   margin: 0;
   opacity: 0;
 }
+
+.wm9 .game-right {
+  border-left: 1px solid #1c276d;
+  background: linear-gradient(180deg, #737dc7 0%, #576fb0 20%, #4a5ea6 72%, #3e5098 100%);
+  box-shadow: inset 1px 0 0 #737dc7;
+}
+
+.wm9 .msn-sidebar-header {
+  color: #fffffd;
+  text-shadow: 0 1px 0 #1c276d;
+}
+
+.wm9 .msn-player-list li {
+  background: linear-gradient(180deg, #fffffd 0%, #d3daf8 52%, #7c88c9 100%);
+  border: 1px solid #1c276d;
+  box-shadow: 0 2px 0 #737dc7;
+  color: #0f308c;
+}
+
+.wm9 .msn-player-list li:hover {
+  background: linear-gradient(180deg, #ffffff 0%, #e6eaff 52%, #99a4de 100%);
+}
+
+.wm9 .msn-player-list .player-score {
+  color: #0f308c;
+}
+
+.wm9 .msn-player-list .player-streak {
+  color: #8a3d00;
+}
+
+.wm9 .msn-sidebar-user {
+  border-top: 1px solid #1c276d;
+  box-shadow: inset 0 1px 0 #737dc7;
+}
+
+.wm9 .game-avatar {
+  border-color: #1c276d;
+  box-shadow: 0 2px 0 #737dc7;
+}
