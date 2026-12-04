@@ -55,6 +55,7 @@ audioManager.preload('supersonic', christmas ? 'christmas/supersonic.mp3' : 'sup
 audioManager.preload('nudge', 'msn_nudge_sound.mp3');
 audioManager.preload('correct', 'correct.mp3');
 audioManager.preload('close', 'close.mp3');
+audioManager.preload('backwards', 'al_reves.mp3');
 audioManager.preload('empezar', christmas ? 'christmas/start.mp3' : 'empezar.mp3');
 
 function playNotifySound() {
@@ -1085,6 +1086,18 @@ socketManager.on('playerList', (players) => {
 
 socketManager.on('chatMessage', ({ system, message }) => {
   addMessage(chatMessages, message, system ? 'system-message' : '');
+});
+
+const backwardsPop = document.getElementById('backwards-pop');
+let backwardsPopTimer = null;
+socketManager.on('backwardsIntro', ({ duration = 4000 }) => {
+  clearTimeout(backwardsPopTimer);
+  backwardsPop.hidden = true;
+  backwardsPop.style.setProperty('--t', `${duration}ms`);
+  void backwardsPop.offsetWidth;
+  backwardsPop.hidden = false;
+  audioManager.play('backwards', { volume: 0.5 });
+  backwardsPopTimer = setTimeout(() => { backwardsPop.hidden = true; }, duration);
 });
 
 socketManager.on('songReveal', (reveal) => {

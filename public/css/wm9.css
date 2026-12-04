@@ -171,7 +171,7 @@
   z-index: 3;
   bottom: calc(62 * var(--s));
   height: calc(15 * var(--s));
-  font: bold calc(9.5 * var(--s)) / calc(15 * var(--s)) Tahoma, 'Segoe UI', sans-serif;
+  font: calc(9.5 * var(--s)) / calc(15 * var(--s)) Tahoma, 'Segoe UI', sans-serif;
   color: #00ff00;
   white-space: nowrap;
   pointer-events: none;
@@ -383,4 +383,62 @@
   border: 1px solid #7696ec;
   border-radius: 0;
   box-shadow: none;
+}
+
+.backwards-pop {
+  position: absolute;
+  z-index: 40;
+  left: 50%;
+  top: 46%;
+  width: 560px;
+  margin: -150px 0 0 -280px;
+  padding: 26px 20px 24px;
+  box-sizing: border-box;
+  text-align: center;
+  color: #00ff00;
+  font-family: Tahoma, 'Segoe UI', sans-serif;
+  background: rgba(0, 0, 0, 0.9);
+  border: 2px solid #1c2a66;
+  box-shadow: 0 0 0 1px #7696ec, 0 10px 30px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+  animation: backwards-pop var(--t, 4s) both;
+}
+
+.backwards-pop[hidden] {
+  display: none;
+}
+
+.backwards-pop svg {
+  display: block;
+  width: 120px;
+  height: 120px;
+  margin: 0 auto 12px;
+  animation: backwards-spin 1.6s linear infinite;
+}
+
+.backwards-pop b {
+  display: block;
+  font-size: 52px;
+  line-height: 60px;
+  letter-spacing: 3px;
+}
+
+.backwards-pop span {
+  display: block;
+  margin-top: 4px;
+  font-size: 20px;
+  line-height: 26px;
+  color: #d8ffd8;
+}
+
+@keyframes backwards-pop {
+  0% { opacity: 0; transform: scale(0.2); }
+  9% { opacity: 1; transform: scale(1.06); }
+  13% { transform: scale(1); }
+  92% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1.04); }
+}
+
+@keyframes backwards-spin {
+  to { transform: rotate(-360deg); }
 }

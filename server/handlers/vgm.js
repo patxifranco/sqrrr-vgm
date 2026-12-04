@@ -204,6 +204,7 @@ const { COLORS, DEFAULT_COLOR, ytFirstVideo } = require('./tierlist');
 const discord = require('../discord');
 const { coverThumb, reverseClip } = require('./vgmadd');
 const BACKWARDS_CHANCE = 1;
+const BACKWARDS_INTRO = 4000;
 const COVER_SIZE = 64, COVER_CHUNK = 8;
 const gameInfo = require('../gameinfo');
 const recordKey = (song, backwards) => `${song.game} - ${song.song}${backwards ? ' (al revés)' : ''}`;
@@ -362,6 +363,24 @@ function runCountdown(roomCode, context, from) {
   tick(from);
 }
 
+function queueNext(roomCode, context, from, wait = 0) {
+  const { lobbies, getRandomSong } = context;
+  const lobby = lobbies[roomCode];
+  if (!lobby || !lobby.autoPlayActive || lobby.paused) return;
+  const song = getRandomSong(lobby.recentSongs);
+  lobby.upNext = song ? { song, reversed: null } : null;
+  if (!song || Math.random() >= BACKWARDS_CHANCE) return runCountdown(roomCode, context, from);
+  const token = lobby.countdownToken = (lobby.countdownToken || 0) + 1;
+  const live = () => lobbies[roomCode] === lobby && lobby.countdownToken === token;
+  const load = () => { if (live()) runCountdown(roomCode, context, from); };
+  reverseClip(song.file, 20).then(reversed => setTimeout(() => {
+    if (!live()) return;
+    lobby.upNext = { song, reversed };
+    _io.to(roomCode).emit('backwardsIntro', { duration: BACKWARDS_INTRO });
+    setTimeout(load, BACKWARDS_INTRO);
+  }, wait), load);
+}
+
 function startFirstRoundCountdown(roomCode, context) {
   const { lobbies } = context;
   const lobby = lobbies[roomCode];
@@ -373,7 +392,7 @@ function startFirstRoundCountdown(roomCode, context) {
   }
 
   lobby.paused = false;
-  runCountdown(roomCode, context, 5);
+  queueNext(roomCode, context, 5, 3000);
 }
 
 function startAutoPlayCountdown(roomCode, context) {
@@ -425,29 +444,25 @@ function startAutoPlayCountdown(roomCode, context) {
 
   const token = lobby.countdownToken = (lobby.countdownToken || 0) + 1;
   setTimeout(() => {
-    if (lobbies[roomCode] === lobby && lobby.countdownToken === token) runCountdown(roomCode, context, 5);
+    if (lobbies[roomCode] === lobby && lobby.countdownToken === token) queueNext(roomCode, context, 5);
   }, 5000);
 }
 
 function startNextRound(roomCode, context) {
   const { lobbies, getRandomSong } = context;
   const lobby = lobbies[roomCode];
-  if (!lobby || Object.keys(lobby.players).length === 0) return;
+  if (!lobby || lobby.roundActive || Object.keys(lobby.players).length === 0) return;
 
-  const song = getRandomSong(lobby.recentSongs);
+  const next = lobby.upNext || { song: getRandomSong(lobby.recentSongs), reversed: null };
+  lobby.upNext = null;
+  const song = next.song;
   if (!song) {
     lobby.autoPlayActive = false;
     _io.to(roomCode).emit('sqrrrMessage', { message: 'No hay canciones en el VGM. Añade alguna con "Añadir canción".', isBold: true });
     return;
   }
 
-  const token = lobby.countdownToken;
-  const begin = reversed => {
-    if (lobbies[roomCode] !== lobby || lobby.countdownToken !== token || lobby.paused || lobby.roundActive || Object.keys(lobby.players).length === 0) return;
-    beginRound(roomCode, context, song, reversed);
-  };
-  if (Math.random() < BACKWARDS_CHANCE) reverseClip(song.file, 20).then(begin, () => begin(null));
-  else begin(null);
+  beginRound(roomCode, context, song, next.reversed);
 }
 
 function beginRound(roomCode, context, song, reversed) {
@@ -654,7 +669,7 @@ function setupHandlers(io, socket, context) {
     lobby.paused = !lobby.paused;
     lobby.countdownToken = (lobby.countdownToken || 0) + 1;
     io.to(currentRoom).emit('vgmPaused', { paused: lobby.paused, by: player.name });
-    if (!lobby.paused) runCountdown(currentRoom, { ...context, lobbies }, 3);
+    if (!lobby.paused) (lobby.upNext ? runCountdown : queueNext)(currentRoom, { ...context, lobbies }, 3);
   });
 
   socket.on('startRound', () => {
