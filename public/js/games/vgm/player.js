@@ -9,16 +9,16 @@ const IDLE = 'SQRRR VGM';
 const TOP = 26, LEFT = 40, RIGHT = 7, FOOT = 78, DECK = 60;
 
 const PALETTE = {
-  body: '#576fb0',
-  shadow: '#1c276d',
-  highlight: '#737dc7',
-  sheen: '#8f9ade',
-  deep: '#43569c',
+  body: '#3f64c8',
+  shadow: '#061783',
+  highlight: '#5c6bde',
+  sheen: '#798af4',
+  deep: '#2b48b4',
   screen: '#000000',
-  button: ['#fffffd', '#d3daf8', '#7c88c9'],
-  glyph: ['#7c88c9', '#0f308c', '#5666a9'],
-  groove: ['#141c58', '#2b3a8c'],
-  band: ['#3e5098', '#4a5ea6', '#5c73b6'],
+  button: ['#fffffd', '#ccd6ff', '#6779de'],
+  glyph: ['#6779de', '#00299b', '#3f58c0'],
+  groove: ['#010e6b', '#1028a7'],
+  band: ['#2541b1', '#3150bf', '#4367cf'],
   disabled: '#a4a9b8'
 };
 
