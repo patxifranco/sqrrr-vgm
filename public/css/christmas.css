@@ -27,7 +27,7 @@ html.christmas .wm9::before {
 
 html.christmas .wm9::before {
   position: absolute;
-  left: calc(113 * var(--s));
+  left: calc(104 * var(--s));
   right: -4px;
   top: -20px;
   height: 36px;
