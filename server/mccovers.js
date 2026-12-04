@@ -21,7 +21,7 @@ function fits(song, video) {
   const has = text => words(text).every(word => title.includes(` ${word} `));
   const length = seconds(video.duration);
   return COVER.test(title) && !SKIP.test(title) && length >= SHORTEST && length <= LONGEST
-    && has(song.song) && (words(song.song).length >= OWN_NAME || [song.game, ...(song.aliases || [])].some(name => words(name).length && has(name)));
+    && has(song.song) && (words(song.song).length >= OWN_NAME || [song.game, ...(song.aliases || [])].some(name => norm(name) && title.includes(` ${norm(name)} `)));
 }
 
 async function find(song) {
@@ -84,6 +84,7 @@ if (require.main === module) {
   assert.ok(!fits(song('Minecraft', 'Rubedo'), video('C418 - Rubedo (Minecraft Volume Beta)')));
   assert.ok(!fits(song('Skyrim', 'Secunda'), video('Skyrim main theme, but in Minecraft Noteblocks!')));
   assert.ok(!fits(song('Battlefield 3', 'Main Theme'), video('Minecraft Note Blocks: Battlefield 4 Theme')));
+  assert.ok(!fits(song('Half-Life 2', 'Main Theme'), video('Half Minute Hero 2 theme - note block cover')));
   assert.ok(fits(song('Banjo-Kazooie', 'Spiral Mountain'), video('Spiral Mountain - Minecraft Note Block Cover')));
   assert.ok(fits(song('Wind Waker', 'Outset Island'), video('Outset Island In Minecraft Noteblocks')));
   assert.ok(!fits(song('Plants vs. Zombies', 'Roof'), video('Up on the roof - note block cover')));
