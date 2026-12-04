@@ -486,6 +486,7 @@ try {
   console.log(`Loaded ${addedSongs.length} songs added by players`);
 } catch (err) {}
 const saveSongs = () => fs.writeFileSync(addedSongsPath, JSON.stringify(addedSongs, null, 2));
+require('./server/mccovers').start(addedSongs, saveSongs);
 
 const lobbies = {};
 const loggedInUsers = {};
@@ -553,13 +554,14 @@ function generateRoomCode() {
   return code;
 }
 
-function getRandomSong(recentSongs = []) {
-  if (songs.length === 0) return null;
+function getRandomSong(recentSongs = [], only = () => true) {
+  const pool = songs.filter(only);
+  if (pool.length === 0) return null;
 
-  const availableSongs = songs.filter(song => !recentSongs.includes(song.file));
+  const availableSongs = pool.filter(song => !recentSongs.includes(song.file));
 
   if (availableSongs.length === 0) {
-    return songs[Math.floor(Math.random() * songs.length)];
+    return pool[Math.floor(Math.random() * pool.length)];
   }
 
   return availableSongs[Math.floor(Math.random() * availableSongs.length)];

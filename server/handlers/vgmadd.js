@@ -252,6 +252,7 @@ function setupHandlers(io, socket, { getLoggedInUsername, getUser, songs, addedS
     removeSong(entry);
     fs.unlink(path.join(AUDIO_DIR, entry.file), () => {});
     fs.unlink(path.join(AUDIO_DIR, reversedName(entry.file)), () => {});
+    if (entry.mc) fs.unlink(path.join(AUDIO_DIR, entry.mc.file), () => {});
     log('VGMADD', `${username} removed "${entry.song}" (${entry.game}) added by ${entry.addedBy}`);
     sendMine();
   });

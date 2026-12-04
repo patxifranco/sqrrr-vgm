@@ -19,7 +19,8 @@ const FONTS = new Set(['normal', 'comic', 'papyrus', 'impact']);
 const MODES = new Set(['normal', 'uwu', 'leet', 'caps', 'reverse', 'bilbao']);
 const TIERS = ['S', 'A', 'B', 'C', 'D', 'F'];
 const TIER_COLORS = { S: '#ff7f7f', A: '#ffbf7f', B: '#ffdf7f', C: '#ffff7f', D: '#bfff7f', F: '#7fff7f' };
-const nameHtml = name => `<b style="color:${COLORS[name] || '#000'}">${String(name).replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]))}</b>`;
+const escapeHtml = text => String(text).replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]));
+const nameHtml = name => `<b style="color:${COLORS[name] || '#000'}">${escapeHtml(name)}</b>`;
 const SYS_FONT = { size: 13, color: '#666666', nameColor: '#0000ff', effect: 'none' };
 const pick = a => a[Math.floor(Math.random() * a.length)];
 
@@ -203,8 +204,9 @@ function createLobby(roomCode) {
 const { COLORS, DEFAULT_COLOR, ytFirstVideo } = require('./tierlist');
 const discord = require('../discord');
 const { coverThumb, reverseClip } = require('./vgmadd');
+const covers = require('../mccovers');
 const SPECIAL_CHANCE = 1;
-const SPECIAL_ROUNDS = ['speaker'];
+const SPECIAL_ROUNDS = ['speaker', 'minecraft'];
 const SPEAKER_LISTEN = 15000;
 const SPEAKER_ANSWER = 12000;
 const ROUND_INTRO = 4000;
@@ -374,17 +376,21 @@ function queueNext(roomCode, context, from, wait = 0) {
   const { lobbies, getRandomSong } = context;
   const lobby = lobbies[roomCode];
   if (!lobby || !lobby.autoPlayActive || lobby.paused) return;
-  const song = getRandomSong(lobby.recentSongs);
+  let kind = Math.random() < SPECIAL_CHANCE ? SPECIAL_ROUNDS[Math.floor(Math.random() * SPECIAL_ROUNDS.length)] : null;
+  let song = kind === 'minecraft' ? getRandomSong(lobby.recentSongs, s => s.mc) : null;
+  if (!song) {
+    if (kind === 'minecraft') kind = null;
+    song = getRandomSong(lobby.recentSongs);
+  }
   lobby.upNext = song ? { song, reversed: null } : null;
-  const kind = song && Math.random() < SPECIAL_CHANCE ? SPECIAL_ROUNDS[Math.floor(Math.random() * SPECIAL_ROUNDS.length)] : null;
-  if (!kind) return runCountdown(roomCode, context, from);
+  if (!song || !kind) return runCountdown(roomCode, context, from);
   const token = lobby.countdownToken = (lobby.countdownToken || 0) + 1;
   const live = () => lobbies[roomCode] === lobby && lobby.countdownToken === token;
   const load = () => { if (live()) runCountdown(roomCode, context, from); };
   const ready = kind === 'backwards' ? reverseClip(song.file, 20) : Promise.resolve(null);
   ready.then(reversed => setTimeout(() => {
     if (!live()) return;
-    lobby.upNext = { song, reversed, speaker: kind === 'speaker' };
+    lobby.upNext = { song, reversed, speaker: kind === 'speaker', minecraft: kind === 'minecraft' };
     _io.to(roomCode).emit('roundIntro', { kind, duration: ROUND_INTRO });
     setTimeout(load, ROUND_INTRO);
   }, wait), load);
@@ -420,6 +426,9 @@ function startAutoPlayCountdown(roomCode, context) {
   const lines = [];
   if (record) {
     lines.push(`El récord${lobby.backwards ? ' al revés' : ''} es de ${nameHtml(record.player)} con <b>${record.time.toFixed(2)}</b> segundos`);
+  }
+  if (lobby.minecraft && cur.mc) {
+    lines.push(`Cover de Minecraft: <a href="https://youtu.be/${cur.mc.id}" target="_blank" rel="noopener">${escapeHtml(cur.mc.title)}</a> <button class="mc-wrong">No es esta canción</button>`);
   }
   if (cur.addedBy) {
     lines.push(`Canción añadida por <b style="color:${COLORS[cur.addedBy] || '#000'}">${cur.addedBy}</b>`);
@@ -471,7 +480,7 @@ function startNextRound(roomCode, context) {
     return;
   }
 
-  beginRound(roomCode, context, song, next.reversed, next.speaker);
+  beginRound(roomCode, context, song, next.reversed, next.speaker, next.minecraft);
 }
 
 function speakerAnswer(lobby) {
@@ -487,7 +496,7 @@ function speakerAnswer(lobby) {
   return `<span class="follow">${rows.join('')}</span><div class="speaker-ask">¿Qué juego era?</div><div class="hint-frame">${boxes}</div>`;
 }
 
-function beginRound(roomCode, context, song, reversed, speaker) {
+function beginRound(roomCode, context, song, reversed, speaker, minecraft) {
   const { lobbies, records, generateAudioToken, saveSongs } = context;
   const lobby = lobbies[roomCode];
 
@@ -521,7 +530,8 @@ function beginRound(roomCode, context, song, reversed, speaker) {
   lobby.speaker = speaker ? { seed: Math.floor(Math.random() * 0x7fffffff), listen: SPEAKER_LISTEN } : null;
   lobby.follower = null;
   lobby.sonicCount = 0;
-  lobby.currentAudioToken = generateAudioToken(reversed || song.file);
+  lobby.minecraft = !!(minecraft && song.mc);
+  lobby.currentAudioToken = generateAudioToken(reversed || (lobby.minecraft ? song.mc.file : song.file));
   lobby.roundStartTime = Date.now();
   lobby.roundActive = true;
   lobby.roundNumber++;
@@ -573,8 +583,19 @@ function setupHandlers(io, socket, context) {
     clearChatHistoryForRoom,
     removeFromChatHistory,
     getRandomSong,
-    generateAudioToken
+    generateAudioToken,
+    saveSongs
   } = context;
+
+  socket.on('vgmCoverWrong', () => {
+    const room = getCurrentRoom();
+    const lobby = lobbies[room];
+    const player = lobby && lobby.players[socket.id];
+    const song = lobby && lobby.lastSong;
+    if (!player || !song || !song.mc) return;
+    covers.drop(song, saveSongs);
+    io.to(room).emit('sqrrrMessage', { message: `${nameHtml(player.name)} ha quitado el cover de Minecraft de esta canción`, isBold: true });
+  });
 
   socket.on('vgmCursor', (pos) => {
     const room = getCurrentRoom();
@@ -862,7 +883,7 @@ function setupHandlers(io, socket, context) {
         const songKey = recordKey(song, lobby.backwards);
         const recordName = lobby.backwards ? 'récord al revés' : 'récord';
         const currentRecord = records[songKey];
-        const isNewRecord = !lobby.speaker && (!currentRecord || player.guessTime < currentRecord.time);
+        const isNewRecord = !lobby.speaker && !lobby.minecraft && (!currentRecord || player.guessTime < currentRecord.time);
 
         if (isNewRecord) {
           const previousRecord = currentRecord ? { ...currentRecord } : null;

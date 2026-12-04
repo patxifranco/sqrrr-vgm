@@ -535,3 +535,22 @@
 @keyframes follow-grow {
   from { width: 0; }
 }
+
+.mc-wrong {
+  min-width: 0;
+  min-height: 0;
+  margin-left: 6px;
+  padding: 1px 6px;
+  font: inherit;
+  font-size: 11px;
+  color: #16287a;
+  background: linear-gradient(180deg, #fff, #dfe6f8);
+  border: 1px solid #4660b8;
+  border-radius: 3px;
+  cursor: pointer;
+}
+
+.mc-wrong:disabled {
+  opacity: 0.5;
+  cursor: default;
+}

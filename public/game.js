@@ -1094,7 +1094,7 @@ socketManager.on('chatMessage', ({ system, message }) => {
 });
 
 vgmSpeaker.report = score => socketManager.emit('vgmSpeakerScore', score);
-const roundPops = { backwards: document.getElementById('backwards-pop'), speaker: document.getElementById('speaker-pop') };
+const roundPops = { backwards: document.getElementById('backwards-pop'), speaker: document.getElementById('speaker-pop'), minecraft: document.getElementById('minecraft-pop') };
 let roundPopTimer = null;
 socketManager.on('roundIntro', ({ kind, duration = 4000 }) => {
   const pop = roundPops[kind];
@@ -1379,6 +1379,11 @@ gameMessages.addEventListener('click', (e) => {
   if (tv) return socket.emit('tierVote', { id: +tv.closest('.reveal-tiers').dataset.song, tier: tv.dataset.tier });
   const cover = e.target.closest('.reveal-cover, .chat-img');
   if (cover) return showCover(cover.src);
+  const wrong = e.target.closest('.mc-wrong');
+  if (wrong) {
+    wrong.disabled = true;
+    return socket.emit('vgmCoverWrong');
+  }
   const edit = e.target.closest('.reveal-edit');
   if (edit) return document.dispatchEvent(new CustomEvent('vaEdit', { detail: { id: +edit.dataset.id, game: edit.dataset.game, song: edit.dataset.name, aliases: edit.dataset.aliases } }));
   const b = e.target.closest('.vote-up, .vote-down');
