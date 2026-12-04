@@ -71,7 +71,6 @@ function draw(w, h) {
 </g>
 <path d="M${LEFT},${S} L${w - RIGHT},${S} L${w - RIGHT},${S + 13.5} Q${w - RIGHT},${S + 17} ${w - RIGHT - 3.5},${S + 17} L${LEFT + 3.5},${S + 17} Q${LEFT},${S + 17} ${LEFT},${S + 13.5} Z" fill="${P.screen}"/>
 <g transform="translate(12,${D})">
-<rect x="3.5" y="1" width="${dw - 10.5}" height="11" rx="5.5" fill="url(#wm9-trough)" stroke="${P.troughEdge}" stroke-width="0.9"/>
 <path d="M152,38.2 L210.8,38.2" fill="none" stroke="${P.glint}" stroke-width="1.1" stroke-linecap="round"/>
 <path d="M152,36.6 L214.5,30.8 L210.5,37.6 L152,37.6 Z" fill="url(#wm9-ramp)"/>
 </g>
@@ -80,7 +79,6 @@ function draw(w, h) {
 
 function buttons(dw, playing) {
   const P = PALETTE;
-  const pill = (x, flip) => `<g transform="translate(${x},1.5)"><rect y="2" width="34" height="12" rx="6" fill="${P.glint}"/><rect width="34" height="12" rx="6" fill="url(#face)" stroke="${P.troughEdge}" stroke-width="0.9"/><g fill="url(#glyph)" transform="${flip ? 'translate(34,0) scale(-1,1)' : ''}"><path d="M15.4,3 L15.4,9 L11.4,6 Z M21.4,3 L21.4,9 L17.4,6 Z"/></g><rect width="34" height="12" rx="6" fill="${P.disabled}" opacity="0.4"/></g>`;
   const unit = (cx, r, icon) => `<g transform="translate(${cx},34.5) scale(${BUTTON_SCALE}) translate(${-cx},-34.5)">${button(cx, 34.5, r)}<g fill="url(#glyph)">${icon}</g><circle cx="${cx}" cy="34.5" r="${r - 0.4}" fill="${P.disabled}" opacity="0.4"/></g>`;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${dw} ${DECK}" width="${dw * BUTTON_TEXELS}" height="${DECK * BUTTON_TEXELS}" shape-rendering="crispEdges">
 <defs>
@@ -89,7 +87,6 @@ function buttons(dw, playing) {
 <filter id="wm9-soft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="0.3"/></filter>
 <filter id="wm9-edge" x="-5%" y="-20%" width="110%" height="140%"><feGaussianBlur stdDeviation="0.15"/></filter>
 </defs>
-${pill(6.5, false)}${pill(dw - 42.5, true)}
 ${unit(22.5, 14.5, playing ? '<path d="M18.2,29 h3.4 v11 h-3.4 Z M23.6,29 h3.4 v11 h-3.4 Z"/>' : '<path d="M19,28.6 L19,40.4 L29.2,34.5 Z"/>')}
 ${unit(52.5, 9.5, '<rect x="49.5" y="31.5" width="6" height="6"/>')}
 ${unit(79.5, 9.5, '<path d="M75,30.4 h1.7 v8.2 h-1.7 Z M83.4,30.4 L83.4,38.6 L77.2,34.5 Z"/>')}

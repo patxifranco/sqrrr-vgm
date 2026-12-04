@@ -126,6 +126,28 @@
   right: calc(13 * var(--s));
 }
 
+.wm9-track {
+  position: absolute;
+  z-index: 2;
+  left: calc(12 * var(--s));
+  right: 0;
+  bottom: calc(46 * var(--s));
+  height: calc(14 * var(--s));
+  display: flex;
+  pointer-events: none;
+}
+
+.wm9-track i {
+  display: block;
+  flex: none;
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+}
+
+.wm9-track-l { width: calc(56 * var(--s)); background-image: url('../wmp/seek-left.png'); -webkit-mask-image: linear-gradient(90deg, transparent calc(2 * var(--s)), #000 calc(6 * var(--s))); mask-image: linear-gradient(90deg, transparent calc(2 * var(--s)), #000 calc(6 * var(--s))); }
+.wm9-track .wm9-track-m { flex: 1; background: url('../wmp/seek-mid.png') repeat-x 0 0 / var(--s) 100%; }
+.wm9-track-r { width: calc(59 * var(--s)); background-image: url('../wmp/seek-right.png'); }
+
 .wm9-seek {
   position: absolute;
   z-index: 3;
@@ -156,14 +178,10 @@
 
 .wm9-seek-thumb {
   left: calc(var(--p) * var(--run));
-  top: calc(0.5 * var(--s));
+  top: 0;
   width: calc(23 * var(--s));
-  height: calc(12 * var(--s));
-  border: var(--s) solid #5a7a6c;
-  border-radius: calc(4 * var(--s));
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.75) 0%, rgba(255, 255, 255, 0.15) 40%, rgba(255, 255, 255, 0) 55%, rgba(40, 60, 90, 0.18) 100%),
-    linear-gradient(90deg, #35c93a 0%, #53d324 22%, #fbfcfe 24%, #ccd7e7 30%, #cbd6e5 70%, #9ca7b7 76%, #50c026 78%, #2cb043 100%);
+  height: calc(13 * var(--s));
+  background: url('../wmp/seek-thumb.png') 0 0 / 100% 100% no-repeat;
 }
 
 .wm9.reversed .wm9-seek-fill { left: auto; right: 0; }
@@ -227,11 +245,7 @@
   top: 0;
   width: calc(10 * var(--s));
   height: 100%;
-  border: var(--s) solid #6f7a96;
-  border-radius: calc(3 * var(--s));
-  background:
-    linear-gradient(90deg, rgba(255, 255, 255, 0.7) 0%, rgba(255, 255, 255, 0) 45%, rgba(40, 60, 90, 0.2) 100%),
-    linear-gradient(180deg, #2cb043 0%, #53d324 16%, #f4f7fb 20%, #d3dce9 30%, #c4cfde 72%, #9ca7b7 80%, #45c22c 84%, #259647 100%);
+  background: url('../wmp/volume-thumb.png') 0 0 / 100% 100% no-repeat;
 }
 
 .wm9-volume input {
