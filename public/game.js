@@ -57,6 +57,7 @@ audioManager.preload('correct', 'correct.mp3');
 audioManager.preload('close', 'close.mp3');
 audioManager.preload('backwards', 'al_reves.mp3');
 audioManager.preload('speaker', 'speaker_game.mp3');
+audioManager.preload('minecraft', 'minecraft_game.mp3');
 for (const step of [1, 2, 3, 4, 5, 6, 'all']) audioManager.preload(`supersonic${step}`, `supersonic_${step}.mp3`);
 audioManager.preload('empezar', christmas ? 'christmas/start.mp3' : 'empezar.mp3');
 
