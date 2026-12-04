@@ -204,7 +204,8 @@ const { COLORS, DEFAULT_COLOR, ytFirstVideo } = require('./tierlist');
 const discord = require('../discord');
 const { coverThumb, reverseClip } = require('./vgmadd');
 const BACKWARDS_CHANCE = 1;
-const BACKWARDS_INTRO = 4000;
+const SPEAKER_CHANCE = 1;
+const ROUND_INTRO = 4000;
 const CLOCK_GRACE = 500;
 const CLOCK_GRACE_SPEED = 0.2;
 const roundClock = ms => Math.max(10, ms < CLOCK_GRACE ? ms * CLOCK_GRACE_SPEED : ms - CLOCK_GRACE * (1 - CLOCK_GRACE_SPEED));
@@ -372,15 +373,17 @@ function queueNext(roomCode, context, from, wait = 0) {
   if (!lobby || !lobby.autoPlayActive || lobby.paused) return;
   const song = getRandomSong(lobby.recentSongs);
   lobby.upNext = song ? { song, reversed: null } : null;
-  if (!song || Math.random() >= BACKWARDS_CHANCE) return runCountdown(roomCode, context, from);
+  const kind = !song ? null : Math.random() < SPEAKER_CHANCE ? 'speaker' : Math.random() < BACKWARDS_CHANCE ? 'backwards' : null;
+  if (!kind) return runCountdown(roomCode, context, from);
   const token = lobby.countdownToken = (lobby.countdownToken || 0) + 1;
   const live = () => lobbies[roomCode] === lobby && lobby.countdownToken === token;
   const load = () => { if (live()) runCountdown(roomCode, context, from); };
-  reverseClip(song.file, 20).then(reversed => setTimeout(() => {
+  const ready = kind === 'backwards' ? reverseClip(song.file, 20) : Promise.resolve(null);
+  ready.then(reversed => setTimeout(() => {
     if (!live()) return;
-    lobby.upNext = { song, reversed };
-    _io.to(roomCode).emit('backwardsIntro', { duration: BACKWARDS_INTRO });
-    setTimeout(load, BACKWARDS_INTRO);
+    lobby.upNext = { song, reversed, speaker: kind === 'speaker' };
+    _io.to(roomCode).emit('roundIntro', { kind, duration: ROUND_INTRO });
+    setTimeout(load, ROUND_INTRO);
   }, wait), load);
 }
 
@@ -465,10 +468,10 @@ function startNextRound(roomCode, context) {
     return;
   }
 
-  beginRound(roomCode, context, song, next.reversed);
+  beginRound(roomCode, context, song, next.reversed, next.speaker);
 }
 
-function beginRound(roomCode, context, song, reversed) {
+function beginRound(roomCode, context, song, reversed, speaker) {
   const { lobbies, records, generateAudioToken, saveSongs } = context;
   const lobby = lobbies[roomCode];
 
@@ -498,6 +501,7 @@ function beginRound(roomCode, context, song, reversed) {
   lobby.coverThumb = null;
   lobby.coverOrder = null;
   lobby.backwards = !!reversed;
+  lobby.speaker = speaker ? { seed: Math.floor(Math.random() * 0x7fffffff) } : null;
   lobby.sonicCount = 0;
   lobby.currentAudioToken = generateAudioToken(reversed || song.file);
   lobby.roundStartTime = Date.now();
@@ -512,6 +516,7 @@ function beginRound(roomCode, context, song, reversed) {
     duration: lobby.roundDuration,
     recordTime: recordTime(records, song, lobby.backwards),
     backwards: lobby.backwards,
+    speaker: lobby.speaker && { ...lobby.speaker, elapsed: 0 },
     serverTime: Date.now(),
     roundStartTime: lobby.roundStartTime
   });
@@ -641,6 +646,7 @@ function setupHandlers(io, socket, context) {
       roundDuration: lobby.roundDuration,
       recordTime: lobby.roundActive ? recordTime(records, lobby.currentSong, lobby.backwards) : null,
       backwards: lobby.roundActive && !!lobby.backwards,
+      speaker: lobby.roundActive && lobby.speaker ? { ...lobby.speaker, elapsed: Date.now() - lobby.roundStartTime } : null,
       coverThumb: lobby.roundActive ? lobby.coverThumb || null : null,
       serverTime: Date.now()
     });

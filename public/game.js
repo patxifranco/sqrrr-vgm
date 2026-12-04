@@ -2,6 +2,7 @@ import { timerManager, socketManager, audioManager, logger, escapeHtml } from '.
 import { vgmChat, mangle } from './js/games/vgm/chat.js';
 import { vgmTimer } from './js/games/vgm/timer.js';
 import { vgmPlayer } from './js/games/vgm/player.js';
+import { vgmSpeaker } from './js/games/vgm/speaker.js';
 import { windowControls } from './js/games/vgm/window-controls.js';
 import { createHands } from './js/hands.js';
 import { leaderboardUI } from './js/ui/leaderboard.js';
@@ -55,6 +56,7 @@ audioManager.preload('nudge', 'msn_nudge_sound.mp3');
 audioManager.preload('correct', 'correct.mp3');
 audioManager.preload('close', 'close.mp3');
 audioManager.preload('backwards', 'al_reves.mp3');
+audioManager.preload('speaker', 'speaker_game.mp3');
 for (const step of [1, 2, 3, 4, 5, 6, 'all']) audioManager.preload(`supersonic${step}`, `supersonic_${step}.mp3`);
 audioManager.preload('empezar', christmas ? 'christmas/start.mp3' : 'empezar.mp3');
 
@@ -327,6 +329,7 @@ function showScreen(screenName) {
       audioPlayer.pause();
       audioPlayer.src = '';
     }
+    vgmSpeaker.stop();
     log.info('Left VGM game, cleaned up timers, socket listeners, and document listeners');
   }
 
@@ -1021,7 +1024,7 @@ socketManager.on('lobbyJoined', ({ roomCode, playerName }) => {
   showScreen('lobby');
 });
 
-socketManager.on('vgmJoined', ({ roomCode, playerName, roundActive: isRoundActive, autoPlayActive: isAutoPlayActive, roundNumber: currentRoundNum, currentAudioToken, roundStartTime: serverRoundStartTime, roundDuration: serverRoundDuration, recordTime, backwards }) => {
+socketManager.on('vgmJoined', ({ roomCode, playerName, roundActive: isRoundActive, autoPlayActive: isAutoPlayActive, roundNumber: currentRoundNum, currentAudioToken, roundStartTime: serverRoundStartTime, roundDuration: serverRoundDuration, recordTime, backwards, speaker }) => {
   currentRoom = roomCode;
   gameRoomCode.textContent = 'VGM';
   lastPlayerCount = 0;
@@ -1053,6 +1056,7 @@ socketManager.on('vgmJoined', ({ roomCode, playerName, roundActive: isRoundActiv
       audioPlayer.src = `/audio-stream/${currentAudioToken}`;
       audioPlayer.currentTime = elapsed / 1000;
       audioPlayer.play().catch(() => {});
+      vgmSpeaker.start(speaker, audioPlayer);
 
       roundStartTime = serverRoundStartTime;
       roundDuration = serverRoundDuration;
@@ -1089,23 +1093,25 @@ socketManager.on('chatMessage', ({ system, message }) => {
   addMessage(chatMessages, message, system ? 'system-message' : '');
 });
 
-const backwardsPop = document.getElementById('backwards-pop');
-let backwardsPopTimer = null;
-socketManager.on('backwardsIntro', ({ duration = 4000 }) => {
-  clearTimeout(backwardsPopTimer);
-  backwardsPop.hidden = true;
-  backwardsPop.style.setProperty('--t', `${duration}ms`);
-  void backwardsPop.offsetWidth;
-  backwardsPop.hidden = false;
-  audioManager.play('backwards', { volume: 0.5 });
-  backwardsPopTimer = setTimeout(() => { backwardsPop.hidden = true; }, duration);
+const roundPops = { backwards: document.getElementById('backwards-pop'), speaker: document.getElementById('speaker-pop') };
+let roundPopTimer = null;
+socketManager.on('roundIntro', ({ kind, duration = 4000 }) => {
+  const pop = roundPops[kind];
+  if (!pop) return;
+  clearTimeout(roundPopTimer);
+  for (const el of Object.values(roundPops)) el.hidden = true;
+  pop.style.setProperty('--t', `${duration}ms`);
+  void pop.offsetWidth;
+  pop.hidden = false;
+  audioManager.play(kind, { volume: 0.5 });
+  roundPopTimer = setTimeout(() => { pop.hidden = true; }, duration);
 });
 
 socketManager.on('songReveal', (reveal) => {
   vgmChat.reveal(reveal);
 });
 
-socketManager.on('roundStart', ({ roundNumber: num, audioToken, duration, recordTime, backwards }) => {
+socketManager.on('roundStart', ({ roundNumber: num, audioToken, duration, recordTime, backwards, speaker }) => {
   log.info(`Round ${num} starting`);
   document.title = `SQRRR VGM · Ronda ${num}`;
   vgmPausedState = false;
@@ -1132,6 +1138,7 @@ socketManager.on('roundStart', ({ roundNumber: num, audioToken, duration, record
 
   audioPlayer.src = `/audio-stream/${audioToken}`;
   audioPlayer.currentTime = 0;
+  vgmSpeaker.start(speaker, audioPlayer);
 
   audioPlayer.onloadedmetadata = () => {
     const audioDurationMs = audioPlayer.duration * 1000;
@@ -1226,6 +1233,7 @@ socketManager.on('roundEnd', ({ correctGame, correctSong, players }) => {
   currentCorrectSong = correctSong;
   vgmChat.setCorrectAnswer(correctGame, correctSong);
   vgmPlayer.stop(`${correctGame} - ${correctSong}`);
+  vgmSpeaker.stop();
 
   updatePlayerList(players, gamePlayerList);
 

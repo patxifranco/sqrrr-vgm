@@ -432,3 +432,55 @@
 @keyframes backwards-spin {
   to { transform: rotate(-360deg); }
 }
+
+.speaker-pop img {
+  display: block;
+  height: 132px;
+  margin: 0 auto 12px;
+  filter: drop-shadow(0 5px 4px rgba(22, 40, 122, 0.35));
+  animation: speaker-thump 0.46s ease-out infinite;
+}
+
+.speaker-pop b {
+  font-size: 40px;
+  letter-spacing: 1px;
+}
+
+.vgm-speaker {
+  position: absolute;
+  z-index: 60;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  will-change: transform;
+}
+
+.vgm-speaker img {
+  position: absolute;
+  left: -52px;
+  top: -65px;
+  width: 104px;
+  height: 130px;
+  filter: drop-shadow(0 7px 6px rgba(10, 20, 60, 0.45));
+  animation: speaker-in 0.25s cubic-bezier(0.2, 1.5, 0.4, 1) both, speaker-thump 0.46s ease-out 0.25s infinite;
+}
+
+.vgm-speaker.out img {
+  animation: speaker-out 0.2s ease-in both;
+}
+
+@keyframes speaker-in {
+  from { transform: scale(0); }
+  to { transform: scale(1); }
+}
+
+@keyframes speaker-out {
+  to { transform: scale(0); opacity: 0; }
+}
+
+@keyframes speaker-thump {
+  0% { transform: scale(1.07); }
+  100% { transform: scale(1); }
+}
