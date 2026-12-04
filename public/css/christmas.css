@@ -32,7 +32,7 @@ html.christmas .wm9::after {
   left: auto;
   right: -4px;
   top: -20px;
-  width: calc(190 * var(--s) + 4px);
+  width: calc(280 * var(--s) + 4px);
   box-sizing: border-box;
   height: 36px;
   margin: 0;
@@ -42,7 +42,7 @@ html.christmas .wm9::after {
 
 html.christmas .wm9::after {
   left: 6px;
-  right: calc(208 * var(--s));
+  right: calc(298 * var(--s));
   top: calc(14 * var(--s) - 26px);
   width: auto;
 }

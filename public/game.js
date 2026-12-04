@@ -56,6 +56,7 @@ audioManager.preload('nudge', 'msn_nudge_sound.mp3');
 audioManager.preload('correct', 'correct.mp3');
 audioManager.preload('close', 'close.mp3');
 audioManager.preload('backwards', 'al_reves.mp3');
+for (const step of [1, 2, 3, 4, 5, 6, 'all']) audioManager.preload(`supersonic${step}`, `supersonic_${step}.mp3`);
 audioManager.preload('empezar', christmas ? 'christmas/start.mp3' : 'empezar.mp3');
 
 function playNotifySound() {
@@ -438,8 +439,8 @@ function addCorrectGuessMessage(playerName, timeInSeconds, isGame, sonicType = n
   vgmChat.addCorrectGuess(playerName, timeInSeconds, isGame, sonicType);
 }
 
-function addSonicBonusMessage(playerName, sonicType) {
-  vgmChat.addSonicBonus(playerName, sonicType);
+function addSonicBonusMessage(playerName, sonicType, sonicStep) {
+  vgmChat.addSonicBonus(playerName, sonicType, sonicStep);
 }
 
 function syncFontSettings() {
@@ -1151,7 +1152,7 @@ documentListeners.clickToPlay = (e) => {
 };
 document.addEventListener('click', documentListeners.clickToPlay);
 
-socketManager.on('guessResult', ({ correct, type, sonicType, timeElapsed }) => {
+socketManager.on('guessResult', ({ correct, type, sonicType, sonicStep, timeElapsed }) => {
   if (correct) {
     const time = timeElapsed || ((Date.now() - roundStartTime) / 1000);
 
@@ -1167,7 +1168,7 @@ socketManager.on('guessResult', ({ correct, type, sonicType, timeElapsed }) => {
       addCorrectGuessMessage(currentUser.username, time, true, sonicType);
 
       if (sonicType) {
-        addSonicBonusMessage(currentUser.username, sonicType);
+        addSonicBonusMessage(currentUser.username, sonicType, sonicStep);
       } else {
         audioManager.play('correct', { volume: 0.8 });
       }
@@ -1184,13 +1185,13 @@ socketManager.on('guessResult', ({ correct, type, sonicType, timeElapsed }) => {
 socketManager.on('roundComplete', () => {
 });
 
-socketManager.on('correctGuess', ({ playerName, type, sonicType, timeElapsed }) => {
+socketManager.on('correctGuess', ({ playerName, type, sonicType, sonicStep, timeElapsed }) => {
   if (currentUser && playerName !== currentUser.username) {
     const time = timeElapsed || ((Date.now() - roundStartTime) / 1000);
     addCorrectGuessMessage(playerName, time, type === 'game', sonicType);
 
     if (sonicType) {
-      addSonicBonusMessage(playerName, sonicType);
+      addSonicBonusMessage(playerName, sonicType, sonicStep);
     }
   }
 });
@@ -1500,7 +1501,7 @@ socketManager.on('easterEgg', ({ type, message }) => {
 });
 
 socketManager.on('newRecord', ({ player, time, previousPlayer, previousTime }) => {
-  audioManager.play('supersonic', { volume: 0.8 });
+  if (time > 4) audioManager.play('supersonic', { volume: 0.8 });
   vgmPlayer.setRecord(time);
 });
 

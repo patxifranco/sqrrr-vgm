@@ -6,7 +6,7 @@ const record = document.getElementById('wm9-record');
 const volume = document.getElementById('volume-slider');
 
 const IDLE = 'SQRRR VGM';
-const TOP = 29, LEFT = 70, RIGHT = 7, FOOT = 78, DECK = 60, TAB = 200;
+const TOP = 29, LEFT = 70, RIGHT = 7, FOOT = 78, DECK = 60, TAB = 290;
 const BUTTON_TEXELS = 2;
 const BUTTON_SCALE = 0.86;
 
@@ -27,6 +27,7 @@ const PALETTE = {
   socket: '#8f9bb9',
   glyph: ['#182b3c', '#33597c', '#547fa5'],
   ramp: ['#8592ba', '#a3b1d6'],
+  rampFoot: '#5f70ad',
   band: ['#8598c6', '#a9b8de', '#cfdefd'],
   glint: '#ffffff',
   disabled: '#a4a9b8'
@@ -84,8 +85,8 @@ function draw(w, h) {
 </g>
 <path d="M${LEFT},${S} L${w - RIGHT},${S} L${w - RIGHT},${S + 13.5} Q${w - RIGHT},${S + 17} ${w - RIGHT - 3.5},${S + 17} L${LEFT + 3.5},${S + 17} Q${LEFT},${S + 17} ${LEFT},${S + 13.5} Z" fill="${P.screen}"/>
 <g transform="translate(${X},${D})">
-<path d="M152,36.6 L214.5,30.8 L210.5,37.6 L152,37.6 Z" transform="translate(1,2.6)" fill="${P.shadow}" opacity="0.8" filter="url(#wm9-edge)"/>
 <path d="M152,36.6 L214.5,30.8 L210.5,37.6 L152,37.6 Z" fill="url(#wm9-ramp)" stroke="${P.ring}" stroke-width="0.6"/>
+<path d="M152,37.3 L210.7,37.3" fill="none" stroke="${P.rampFoot}" stroke-width="1.2"/>
 </g>
 </svg>`;
 }

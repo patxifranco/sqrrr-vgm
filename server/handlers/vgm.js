@@ -205,6 +205,9 @@ const discord = require('../discord');
 const { coverThumb, reverseClip } = require('./vgmadd');
 const BACKWARDS_CHANCE = 1;
 const BACKWARDS_INTRO = 4000;
+const CLOCK_GRACE = 500;
+const CLOCK_GRACE_SPEED = 0.2;
+const roundClock = ms => Math.max(10, ms < CLOCK_GRACE ? ms * CLOCK_GRACE_SPEED : ms - CLOCK_GRACE * (1 - CLOCK_GRACE_SPEED));
 const COVER_SIZE = 64, COVER_CHUNK = 8;
 const gameInfo = require('../gameinfo');
 const recordKey = (song, backwards) => `${song.game} - ${song.song}${backwards ? ' (al revés)' : ''}`;
@@ -495,6 +498,7 @@ function beginRound(roomCode, context, song, reversed) {
   lobby.coverThumb = null;
   lobby.coverOrder = null;
   lobby.backwards = !!reversed;
+  lobby.sonicCount = 0;
   lobby.currentAudioToken = generateAudioToken(reversed || song.file);
   lobby.roundStartTime = Date.now();
   lobby.roundActive = true;
@@ -789,7 +793,7 @@ function setupHandlers(io, socket, context) {
     if (!player) return;
 
     const song = lobby.currentSong;
-    const timeSinceStart = Date.now() - lobby.roundStartTime;
+    const timeSinceStart = roundClock(Date.now() - lobby.roundStartTime);
     const isUltraSonico = timeSinceStart <= 2000;
     const isSuperSonico = timeSinceStart <= 4000 && !isUltraSonico;
 
@@ -808,6 +812,12 @@ function setupHandlers(io, socket, context) {
           player.score += 1;
           player.gotSuperSonic = true;
           sonicType = 'super';
+        }
+        let sonicStep = null;
+        if (sonicType) {
+          const everyone = Object.values(lobby.players);
+          lobby.sonicCount = (lobby.sonicCount || 0) + 1;
+          sonicStep = everyone.length > 1 && everyone.every(p => p.guessedGame) ? 'all' : Math.min(lobby.sonicCount, 6);
         }
 
         const songKey = recordKey(song, lobby.backwards);
@@ -851,6 +861,7 @@ function setupHandlers(io, socket, context) {
           playerName: player.name,
           type: 'game',
           sonicType: sonicType,
+          sonicStep,
           timeElapsed: timeSinceStart / 1000
         });
 
@@ -867,7 +878,7 @@ function setupHandlers(io, socket, context) {
           socket.emit('betInfo', { coins: better ? better.coins : 0, bet: 0 });
         }
 
-        socket.emit('guessResult', { correct: true, type: 'game', sonicType: sonicType, timeElapsed: timeSinceStart / 1000 });
+        socket.emit('guessResult', { correct: true, type: 'game', sonicType: sonicType, sonicStep, timeElapsed: timeSinceStart / 1000 });
         io.to(currentRoom).emit('playerList', getPlayerList(lobbies, currentRoom));
 
         socket.emit('roundComplete');

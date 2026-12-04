@@ -491,14 +491,14 @@ class VGMChat {
     this.append(div);
   }
 
-  addSonicBonus(playerName, sonicType) {
+  addSonicBonus(playerName, sonicType, sonicStep) {
     const div = document.createElement('div');
     div.className = 'chat-msg';
     const bonusText = sonicType === 'ultra' ? 'ULTRA SONICO +3 puntos' : 'SUPER SONICO +2 puntos';
     div.innerHTML = `<span class="rainbow-horizontal sonic-bonus">${bonusText}</span>`;
     this.append(div);
 
-    if (this.playSound) this.playSound('supersonic', { volume: 0.8 });
+    if (this.playSound) this.playSound(`supersonic${sonicStep || 1}`, { volume: 0.8 });
   }
 
   clear() {

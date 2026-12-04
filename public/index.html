@@ -355,7 +355,7 @@
     <div class="game-window">
       <span id="game-room-code" style="display:none"></span>
       <div id="backwards-pop" class="backwards-pop" hidden>
-        <svg viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="9"><path d="M12.4,36.3 A40,40 0 0 1 87.6,36.3 M87.6,63.7 A40,40 0 0 1 12.4,63.7"/><path d="M92.4,49.5 L97.9,32.5 L77.3,40.1 Z M7.6,50.5 L2.1,67.5 L22.7,59.9 Z" fill="currentColor" stroke="none"/></svg>
+        <i><svg viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="10"><path d="M12.4,36.3 A40,40 0 0 1 87.6,36.3 M87.6,63.7 A40,40 0 0 1 12.4,63.7"/><path d="M92.4,49.5 L97.9,32.5 L77.3,40.1 Z M7.6,50.5 L2.1,67.5 L22.7,59.9 Z" fill="currentColor" stroke="none"/></svg></i>
         <b>AL REVÉS</b>
         <span>La siguiente canción sonará al revés</span>
       </div>
@@ -363,15 +363,13 @@
       <div class="game-body">
         <div id="wm9" class="wm9">
         <div id="wm9-frame" class="wm9-frame"></div>
-        <div class="wm9-tab">
+        <div class="game-toolbar wm9-tab">
           <span class="wm9-round">SQRRR VGM · Ronda <span id="round-number">1</span></span>
-          <button id="back-to-hub-game">Volver al menú</button>
-        </div>
-        <div class="game-toolbar wm9-bar">
           <div class="game-toolbar-right">
             <button id="game-add-song-btn">Añadir canción</button>
             <button id="game-leaderboard-btn" class="slot-popup-btn" title="Leaderboards">&#x1F3C6;</button>
           </div>
+          <button id="back-to-hub-game">Volver al menú</button>
         </div>
         <div class="game-main">
           <div class="game-left">
@@ -559,7 +557,7 @@
             </div>
           </div>
         </div>
-        <span id="wm9-title" class="wm9-title"></span><span id="wm9-time" class="wm9-time"></span>
+        <span class="wm9-title"><span id="wm9-title"></span></span><span id="wm9-time" class="wm9-time"></span>
         <div class="wm9-track"><i class="wm9-track-l"></i><i class="wm9-track-m"></i><i class="wm9-track-r"></i></div>
         <div class="wm9-seek"><i class="wm9-seek-fill"></i><i class="wm9-seek-thumb"></i><div id="wm9-record" class="wm9-record" hidden><b>RÉCORD</b></div></div>
         <div class="wm9-volume"><i class="wm9-volume-fill"></i><i class="wm9-volume-thumb"></i><input id="volume-slider" type="range" min="0" max="100" value="100" title="Volumen"></div>
