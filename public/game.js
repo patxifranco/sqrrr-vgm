@@ -1049,7 +1049,7 @@ socketManager.on('vgmJoined', ({ roomCode, playerName, roundActive: isRoundActiv
     if (remaining > 0) {
       vgmChat.setBackwards(!!backwards);
       vgmPlayer.start({ duration: serverRoundDuration, recordTime, backwards: !!backwards });
-      if (backwards && voteExtendBtn) {
+      if ((backwards || speaker) && voteExtendBtn) {
         voteExtendBtn.disabled = true;
         voteExtendBtn.style.opacity = '0.5';
       }
@@ -1108,6 +1108,14 @@ socketManager.on('roundIntro', ({ kind, duration = 4000 }) => {
   roundPopTimer = setTimeout(() => { pop.hidden = true; }, duration);
 });
 
+socketManager.on('speakerAnswer', ({ html }) => {
+  vgmSpeaker.hush();
+  const div = document.createElement('div');
+  div.className = 'chat-msg';
+  div.innerHTML = `<img class="msg-avatar" src="jovani.png" alt=""><div class="msg-body"><span class="msg-sender sqrrr-msg">SQRRR dice:</span><br>${html}</div>`;
+  vgmChat.append(div);
+});
+
 socketManager.on('songReveal', (reveal) => {
   vgmChat.reveal(reveal);
 });
@@ -1132,7 +1140,7 @@ socketManager.on('roundStart', ({ roundNumber: num, audioToken, duration, record
 
   vgmChat.setBackwards(!!backwards);
   vgmPlayer.start({ duration, recordTime, backwards: !!backwards });
-  if (backwards && voteExtendBtn) {
+  if ((backwards || speaker) && voteExtendBtn) {
     voteExtendBtn.disabled = true;
     voteExtendBtn.style.opacity = '0.5';
   }

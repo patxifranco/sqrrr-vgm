@@ -205,6 +205,8 @@ const discord = require('../discord');
 const { coverThumb, reverseClip } = require('./vgmadd');
 const SPECIAL_CHANCE = 0.2;
 const SPECIAL_ROUNDS = ['backwards', 'speaker'];
+const SPEAKER_LISTEN = 15000;
+const SPEAKER_ANSWER = 12000;
 const ROUND_INTRO = 4000;
 const CLOCK_GRACE = 500;
 const CLOCK_GRACE_SPEED = 0.2;
@@ -282,11 +284,6 @@ function endRound(roomCode, context) {
   lobby.roundActive = false;
   const gameName = lobby.currentSong.game;
   const songName = lobby.currentSong.song;
-  const follower = lobby.speaker ? Object.values(lobby.players).reduce((top, p) => p.followed > (top ? top.followed : 0) ? p : top, null) : null;
-  if (follower) {
-    follower.score += 1;
-    lobby.speaker.best = follower.name;
-  }
 
   Object.entries(lobby.players).forEach(([socketId, player]) => {
     if (player.bet) {
@@ -297,7 +294,6 @@ function endRound(roomCode, context) {
     let pointsEarned = 0;
     if (player.guessedGame) pointsEarned += lobby.backwards ? 2 : 1;
     if (player.gotSuperSonic) pointsEarned++;
-    if (player === follower) pointsEarned++;
 
     if (player.guessedGame) {
       player.streak++;
@@ -421,13 +417,6 @@ function startAutoPlayCountdown(roomCode, context) {
   const attr = v => String(v).replace(/&/g, '&amp;').replace(/"/g, '&quot;');
   const title = `<b>${cur.game} - ${cur.song}</b><button class="reveal-edit" data-id="${cur.id}" data-game="${attr(cur.game)}" data-name="${attr(cur.song)}" data-aliases="${attr((cur.aliases || []).join(', '))}" title="Corregir">&#x270E;</button>`;
   const lines = [];
-  if (lobby.speaker) {
-    const rows = Object.values(lobby.players).sort((a, b) => (b.followed || 0) - (a.followed || 0)).map(p => {
-      const percent = Math.round((p.followed || 0) * 100);
-      return `<span class="follow-row">${nameHtml(p.name)}<span class="follow-track"><span class="follow-fill" style="width:${percent}%;background-color:${COLORS[p.username] || DEFAULT_COLOR}"></span></span><b>${percent}%</b><span class="follow-win">${p.name === lobby.speaker.best ? '+1' : ''}</span></span>`;
-    });
-    lines.push(`<span class="follow">${rows.join('')}</span>`);
-  }
   if (record) {
     lines.push(`El récord${lobby.backwards ? ' al revés' : ''} es de ${nameHtml(record.player)} con <b>${record.time.toFixed(2)}</b> segundos`);
   }
@@ -484,6 +473,15 @@ function startNextRound(roomCode, context) {
   beginRound(roomCode, context, song, next.reversed, next.speaker);
 }
 
+function speakerAnswer(lobby) {
+  const rows = Object.values(lobby.players).sort((a, b) => (b.followed || 0) - (a.followed || 0)).map(p => {
+    const percent = Math.round((p.followed || 0) * 100);
+    return `<span class="follow-row">${nameHtml(p.name)}<span class="follow-track"><span class="follow-fill" style="width:${percent}%;background-color:${COLORS[p.username] || DEFAULT_COLOR}"></span></span><b>${percent}%</b></span>`;
+  });
+  const boxes = lobby.currentSong.game.trim().split(/s+/).map(word => '<span class="hint-cell"></span>'.repeat([...word].length)).join('<i class="hint-gap"></i>');
+  return `<span class="follow">${rows.join('')}</span><div class="speaker-ask">¿Qué juego era?</div><div class="hint-frame">${boxes}</div>`;
+}
+
 function beginRound(roomCode, context, song, reversed, speaker) {
   const { lobbies, records, generateAudioToken, saveSongs } = context;
   const lobby = lobbies[roomCode];
@@ -507,7 +505,7 @@ function beginRound(roomCode, context, song, reversed, speaker) {
     player.followed = 0;
   });
 
-  lobby.roundDuration = 20000;
+  lobby.roundDuration = speaker ? SPEAKER_LISTEN + SPEAKER_ANSWER : 20000;
   lobby.audioDuration = null;
   lobby.extendVotes = new Set();
   lobby.isExtended = false;
@@ -515,7 +513,7 @@ function beginRound(roomCode, context, song, reversed, speaker) {
   lobby.coverThumb = null;
   lobby.coverOrder = null;
   lobby.backwards = !!reversed;
-  lobby.speaker = speaker ? { seed: Math.floor(Math.random() * 0x7fffffff) } : null;
+  lobby.speaker = speaker ? { seed: Math.floor(Math.random() * 0x7fffffff), listen: SPEAKER_LISTEN } : null;
   lobby.sonicCount = 0;
   lobby.currentAudioToken = generateAudioToken(reversed || song.file);
   lobby.roundStartTime = Date.now();
@@ -540,6 +538,11 @@ function beginRound(roomCode, context, song, reversed, speaker) {
       endRound(roomCode, context);
     }
   }, lobby.roundDuration);
+
+  const round = lobby.speaker;
+  if (round) setTimeout(() => {
+    if (lobbies[roomCode] === lobby && lobby.roundActive && lobby.speaker === round) _io.to(roomCode).emit('speakerAnswer', { html: speakerAnswer(lobby) });
+  }, SPEAKER_LISTEN);
 }
 
 function setupHandlers(io, socket, context) {
@@ -819,9 +822,11 @@ function setupHandlers(io, socket, context) {
     if (!player) return;
 
     const song = lobby.currentSong;
-    const timeSinceStart = roundClock(Date.now() - lobby.roundStartTime);
-    const isUltraSonico = timeSinceStart <= 2000;
-    const isSuperSonico = timeSinceStart <= 4000 && !isUltraSonico;
+    const listening = lobby.speaker ? SPEAKER_LISTEN : 0;
+    if (Date.now() - lobby.roundStartTime < listening) return;
+    const timeSinceStart = roundClock(Date.now() - lobby.roundStartTime - listening);
+    const isUltraSonico = !lobby.speaker && timeSinceStart <= 2000;
+    const isSuperSonico = !lobby.speaker && timeSinceStart <= 4000 && !isUltraSonico;
 
     if (!player.guessedGame) {
       if (matchesSong(guess, song)) {
@@ -849,7 +854,7 @@ function setupHandlers(io, socket, context) {
         const songKey = recordKey(song, lobby.backwards);
         const recordName = lobby.backwards ? 'récord al revés' : 'récord';
         const currentRecord = records[songKey];
-        const isNewRecord = !currentRecord || player.guessTime < currentRecord.time;
+        const isNewRecord = !lobby.speaker && (!currentRecord || player.guessTime < currentRecord.time);
 
         if (isNewRecord) {
           const previousRecord = currentRecord ? { ...currentRecord } : null;
@@ -1024,7 +1029,7 @@ function setupHandlers(io, socket, context) {
     const lobby = lobbies[currentRoom];
     const player = lobby.players[socket.id];
 
-    if (!player || !lobby.roundActive || lobby.isExtended || lobby.backwards) return;
+    if (!player || !lobby.roundActive || lobby.isExtended || lobby.backwards || lobby.speaker) return;
 
     const elapsed = Date.now() - lobby.roundStartTime;
     if (elapsed >= 22000) return;

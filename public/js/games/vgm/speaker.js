@@ -145,6 +145,7 @@ export const vgmSpeaker = {
     this.stop();
     if (!round) return;
     wire(audio);
+    if (round.elapsed >= round.listen) return mix(0, 0, 0);
     path = plan(round.seed);
     origin = performance.now() - (round.elapsed || 0);
     seen = performance.now();
@@ -158,8 +159,11 @@ export const vgmSpeaker = {
     tick();
   },
   stop() {
+    this.hush(1);
+  },
+  hush(volume = 0) {
     cancelAnimationFrame(frame);
-    mix(1, 0, 0);
+    mix(volume, 0, 0);
     if (!box) return;
     const gone = box;
     box = null;

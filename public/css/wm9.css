@@ -487,7 +487,7 @@
 
 .follow {
   display: grid;
-  grid-template-columns: max-content minmax(80px, 260px) max-content max-content;
+  grid-template-columns: max-content minmax(80px, 260px) max-content;
   gap: 3px 8px;
   align-items: center;
   margin: 2px 0 5px;
@@ -512,9 +512,11 @@
   animation: follow-grow 0.9s ease-out both;
 }
 
-.follow-win {
-  color: #1c7a1c;
+.speaker-ask {
+  margin: 4px 0 2px;
+  font-size: 15px;
   font-weight: bold;
+  color: #16287a;
 }
 
 @keyframes follow-grow {
