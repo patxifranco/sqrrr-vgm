@@ -203,8 +203,8 @@ function createLobby(roomCode) {
 const { COLORS, DEFAULT_COLOR, ytFirstVideo } = require('./tierlist');
 const discord = require('../discord');
 const { coverThumb, reverseClip } = require('./vgmadd');
-const BACKWARDS_CHANCE = 1;
-const SPEAKER_CHANCE = 1;
+const SPECIAL_CHANCE = 0.2;
+const SPECIAL_ROUNDS = ['backwards', 'speaker'];
 const ROUND_INTRO = 4000;
 const CLOCK_GRACE = 500;
 const CLOCK_GRACE_SPEED = 0.2;
@@ -379,7 +379,7 @@ function queueNext(roomCode, context, from, wait = 0) {
   if (!lobby || !lobby.autoPlayActive || lobby.paused) return;
   const song = getRandomSong(lobby.recentSongs);
   lobby.upNext = song ? { song, reversed: null } : null;
-  const kind = !song ? null : Math.random() < SPEAKER_CHANCE ? 'speaker' : Math.random() < BACKWARDS_CHANCE ? 'backwards' : null;
+  const kind = song && Math.random() < SPECIAL_CHANCE ? SPECIAL_ROUNDS[Math.floor(Math.random() * SPECIAL_ROUNDS.length)] : null;
   if (!kind) return runCountdown(roomCode, context, from);
   const token = lobby.countdownToken = (lobby.countdownToken || 0) + 1;
   const live = () => lobbies[roomCode] === lobby && lobby.countdownToken === token;
