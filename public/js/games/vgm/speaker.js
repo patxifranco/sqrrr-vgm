@@ -14,6 +14,7 @@ const WET = 0.35;
 const SMOOTH = 0.04;
 
 const stage = document.getElementById('vgm-stage');
+const input = document.getElementById('guess-input');
 const mouse = { x: STAGE_W / 2, y: STAGE_H / 2 };
 let graph = null;
 let box = null;
@@ -153,6 +154,7 @@ export const vgmSpeaker = {
     box.className = 'vgm-speaker';
     box.innerHTML = '<img src="wmp/speaker.svg" alt="">';
     stage.appendChild(box);
+    input.disabled = true;
     tick();
   },
   stop() {
@@ -162,6 +164,8 @@ export const vgmSpeaker = {
     const gone = box;
     box = null;
     gone.classList.add('out');
+    input.disabled = false;
+    input.focus();
     setTimeout(() => gone.remove(), 220);
   }
 };

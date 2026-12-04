@@ -463,7 +463,7 @@
   top: -65px;
   width: 104px;
   height: 130px;
-  filter: drop-shadow(0 7px 6px rgba(10, 20, 60, 0.45));
+  filter: drop-shadow(0 0 5px #fff) drop-shadow(0 7px 6px rgba(10, 20, 60, 0.45));
   animation: speaker-in 0.25s cubic-bezier(0.2, 1.5, 0.4, 1) both, speaker-thump 0.46s ease-out 0.25s infinite;
 }
 
