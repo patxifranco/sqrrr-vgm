@@ -220,7 +220,12 @@ class VGMChat {
     this.append(p);
   }
 
+  setBackwards(on) {
+    this._backwards = on;
+  }
+
   append(el) {
+    if (this._backwards) el.classList.add('backwards');
     const pinned = this._pinned && this._pinned.parentNode === this.container ? this._pinned : null;
     this.container.insertBefore(el, pinned);
     this._trimMessages();
@@ -300,7 +305,7 @@ class VGMChat {
     bar.style.display = '';
   }
 
-  addFileTransfer(initialProgress = 0, { recordTime = null, duration = 0, coverThumb = null, startedAt = Date.now(), seed = 0 } = {}) {
+  addFileTransfer(initialProgress = 0, { recordTime = null, duration = 0, coverThumb = null, startedAt = Date.now(), seed = 0, backwards = false } = {}) {
     const randomSize = Math.floor(Math.random() * 500) + 100;
 
     const segmentsHtml = Array(PROGRESS_SEGMENT_COUNT).fill(0).map(() =>
@@ -312,7 +317,8 @@ class VGMChat {
     div.innerHTML = `<img class="msg-avatar" src="jovani.png" alt=""><div class="msg-body">
       <span class="msg-sender sqrrr-msg">SQRRR dice:</span><br>
       <span class="msg-text">- envía:</span>
-      <div class="msn-file-transfer">
+      <div class="msn-file-transfer${backwards ? ' reversed' : ''}">
+        ${backwards ? '<b class="msn-file-flag">AL REVÉS</b>' : ''}
         <div class="msn-file-cover"><canvas width="${COVER_SIZE}" height="${COVER_SIZE}" hidden></canvas></div>
         <div class="msn-file-info">
           <div class="msn-file-name">???.mp3 (${randomSize} KB)</div>
@@ -337,6 +343,7 @@ class VGMChat {
     this._seed = seed;
     this._recordTime = recordTime;
     this._duration = duration;
+    this._reversed = backwards;
 
     this._placeRecord();
     if (coverThumb) this.setCover(coverThumb);
@@ -416,14 +423,16 @@ class VGMChat {
     const mark = this._transfer && this._transfer.querySelector('.msn-file-record');
     if (!mark) return;
     const at = this._recordTime && this._duration ? this._recordTime * 1000 / this._duration : 2;
+    const place = this._reversed ? 1 - at : at;
     mark.hidden = at > 1;
-    mark.style.left = `${at * 100}%`;
-    mark.style.setProperty('--at', at * 100);
+    mark.style.left = `${place * 100}%`;
+    mark.style.setProperty('--at', place * 100);
     mark.title = this._recordTime ? `Récord: ${this._recordTime.toFixed(2)} s` : '';
   }
 
   reveal({ title, lines = [], actions = '', cover, order, info } = {}) {
     if (!this._transfer) this.addFileTransfer(100);
+    this._transfer.classList.remove('backwards');
     this._transfer.querySelector('.msn-file-transfer').classList.add('revealed');
     this._fileNameElement.innerHTML = title;
     const buttons = this._transfer.querySelector('.msn-file-actions');

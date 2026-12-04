@@ -202,10 +202,12 @@ function createLobby(roomCode) {
 
 const { COLORS, DEFAULT_COLOR, ytFirstVideo } = require('./tierlist');
 const discord = require('../discord');
-const { coverThumb } = require('./vgmadd');
+const { coverThumb, reverseClip } = require('./vgmadd');
+const BACKWARDS_CHANCE = 1;
 const COVER_SIZE = 64, COVER_CHUNK = 8;
 const gameInfo = require('../gameinfo');
-const recordTime = (records, song) => ((song && records && records[`${song.game} - ${song.song}`]) || {}).time ?? null;
+const recordKey = (song, backwards) => `${song.game} - ${song.song}${backwards ? ' (al revés)' : ''}`;
+const recordTime = (records, song, backwards) => ((song && records && records[recordKey(song, backwards)]) || {}).time ?? null;
 async function sendCover(roomCode, lobby, song, saveSongs) {
   if (!song.cover) {
     const id = await ytFirstVideo(`${song.game} ${song.song} ost`).catch(() => null);
@@ -283,7 +285,7 @@ function endRound(roomCode, context) {
       _io.to(socketId).emit('betInfo', { coins: (users[player.username] || {}).coins ?? 0, bet: 0 });
     }
     let pointsEarned = 0;
-    if (player.guessedGame) pointsEarned++;
+    if (player.guessedGame) pointsEarned += lobby.backwards ? 2 : 1;
     if (player.gotSuperSonic) pointsEarned++;
 
     if (player.guessedGame) {
@@ -379,7 +381,7 @@ function startAutoPlayCountdown(roomCode, context) {
   const lobby = lobbies[roomCode];
   if (!lobby || !lobby.autoPlayActive) return;
 
-  const songKey = `${lobby.currentSong.game} - ${lobby.currentSong.song}`;
+  const songKey = recordKey(lobby.currentSong, lobby.backwards);
   const record = records ? records[songKey] : null;
 
   const cur = lobby.currentSong;
@@ -389,7 +391,7 @@ function startAutoPlayCountdown(roomCode, context) {
   const title = `<b>${cur.game} - ${cur.song}</b><button class="reveal-edit" data-id="${cur.id}" data-game="${attr(cur.game)}" data-name="${attr(cur.song)}" data-aliases="${attr((cur.aliases || []).join(', '))}" title="Corregir">&#x270E;</button>`;
   const lines = [];
   if (record) {
-    lines.push(`El récord es de ${nameHtml(record.player)} con <b>${record.time.toFixed(2)}</b> segundos`);
+    lines.push(`El récord${lobby.backwards ? ' al revés' : ''} es de ${nameHtml(record.player)} con <b>${record.time.toFixed(2)}</b> segundos`);
   }
   if (cur.addedBy) {
     lines.push(`Canción añadida por <b style="color:${COLORS[cur.addedBy] || '#000'}">${cur.addedBy}</b>`);
@@ -428,7 +430,7 @@ function startAutoPlayCountdown(roomCode, context) {
 }
 
 function startNextRound(roomCode, context) {
-  const { lobbies, records, getRandomSong, generateAudioToken, saveSongs } = context;
+  const { lobbies, getRandomSong } = context;
   const lobby = lobbies[roomCode];
   if (!lobby || Object.keys(lobby.players).length === 0) return;
 
@@ -438,6 +440,19 @@ function startNextRound(roomCode, context) {
     _io.to(roomCode).emit('sqrrrMessage', { message: 'No hay canciones en el VGM. Añade alguna con "Añadir canción".', isBold: true });
     return;
   }
+
+  const token = lobby.countdownToken;
+  const begin = reversed => {
+    if (lobbies[roomCode] !== lobby || lobby.countdownToken !== token || lobby.paused || lobby.roundActive || Object.keys(lobby.players).length === 0) return;
+    beginRound(roomCode, context, song, reversed);
+  };
+  if (Math.random() < BACKWARDS_CHANCE) reverseClip(song.file, 20).then(begin, () => begin(null));
+  else begin(null);
+}
+
+function beginRound(roomCode, context, song, reversed) {
+  const { lobbies, records, generateAudioToken, saveSongs } = context;
+  const lobby = lobbies[roomCode];
 
   if (lobby.lastCall) lobby.lastCall.left--;
   lobby.recentSongs.push(song.file);
@@ -464,7 +479,8 @@ function startNextRound(roomCode, context) {
   lobby.currentSong = song;
   lobby.coverThumb = null;
   lobby.coverOrder = null;
-  lobby.currentAudioToken = generateAudioToken(song.file);
+  lobby.backwards = !!reversed;
+  lobby.currentAudioToken = generateAudioToken(reversed || song.file);
   lobby.roundStartTime = Date.now();
   lobby.roundActive = true;
   lobby.roundNumber++;
@@ -475,7 +491,8 @@ function startNextRound(roomCode, context) {
     roundNumber: lobby.roundNumber,
     audioToken: lobby.currentAudioToken,
     duration: lobby.roundDuration,
-    recordTime: recordTime(records, song),
+    recordTime: recordTime(records, song, lobby.backwards),
+    backwards: lobby.backwards,
     serverTime: Date.now(),
     roundStartTime: lobby.roundStartTime
   });
@@ -603,7 +620,8 @@ function setupHandlers(io, socket, context) {
       currentAudioToken: lobby.currentAudioToken || null,
       roundStartTime: lobby.roundStartTime,
       roundDuration: lobby.roundDuration,
-      recordTime: lobby.roundActive ? recordTime(records, lobby.currentSong) : null,
+      recordTime: lobby.roundActive ? recordTime(records, lobby.currentSong, lobby.backwards) : null,
+      backwards: lobby.roundActive && !!lobby.backwards,
       coverThumb: lobby.roundActive ? lobby.coverThumb || null : null,
       serverTime: Date.now()
     });
@@ -764,7 +782,7 @@ function setupHandlers(io, socket, context) {
       if (matchesSong(guess, song)) {
         player.guessedGame = true;
         player.guessTime = timeSinceStart / 1000;
-        player.score += 1;
+        player.score += lobby.backwards ? 2 : 1;
 
         let sonicType = null;
         if (isUltraSonico) {
@@ -777,7 +795,8 @@ function setupHandlers(io, socket, context) {
           sonicType = 'super';
         }
 
-        const songKey = `${song.game} - ${song.song}`;
+        const songKey = recordKey(song, lobby.backwards);
+        const recordName = lobby.backwards ? 'récord al revés' : 'récord';
         const currentRecord = records[songKey];
         const isNewRecord = !currentRecord || player.guessTime < currentRecord.time;
 
@@ -793,9 +812,9 @@ function setupHandlers(io, socket, context) {
 
           let recordMessage;
           if (previousRecord) {
-            recordMessage = `El nuevo récord es de ${nameHtml(player.name)} con ${player.guessTime.toFixed(2)} segundos, mejorando el anterior récord de ${nameHtml(previousRecord.player)} con ${previousRecord.time.toFixed(2)} segundos!`;
+            recordMessage = `El nuevo ${recordName} es de ${nameHtml(player.name)} con ${player.guessTime.toFixed(2)} segundos, mejorando el anterior récord de ${nameHtml(previousRecord.player)} con ${previousRecord.time.toFixed(2)} segundos!`;
           } else {
-            recordMessage = `El nuevo récord es de ${nameHtml(player.name)} con ${player.guessTime.toFixed(2)} segundos!`;
+            recordMessage = `El nuevo ${recordName} es de ${nameHtml(player.name)} con ${player.guessTime.toFixed(2)} segundos!`;
           }
 
           io.to(currentRoom).emit('sqrrrMessage', {
@@ -953,7 +972,7 @@ function setupHandlers(io, socket, context) {
     const lobby = lobbies[currentRoom];
     const player = lobby.players[socket.id];
 
-    if (!player || !lobby.roundActive || lobby.isExtended) return;
+    if (!player || !lobby.roundActive || lobby.isExtended || lobby.backwards) return;
 
     const elapsed = Date.now() - lobby.roundStartTime;
     if (elapsed >= 22000) return;

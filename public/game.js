@@ -1022,7 +1022,7 @@ socketManager.on('lobbyJoined', ({ roomCode, playerName }) => {
   showScreen('lobby');
 });
 
-socketManager.on('vgmJoined', ({ roomCode, playerName, roundActive: isRoundActive, autoPlayActive: isAutoPlayActive, roundNumber: currentRoundNum, currentAudioToken, roundStartTime: serverRoundStartTime, roundDuration: serverRoundDuration, recordTime, coverThumb, serverTime }) => {
+socketManager.on('vgmJoined', ({ roomCode, playerName, roundActive: isRoundActive, autoPlayActive: isAutoPlayActive, roundNumber: currentRoundNum, currentAudioToken, roundStartTime: serverRoundStartTime, roundDuration: serverRoundDuration, recordTime, coverThumb, serverTime, backwards }) => {
   currentRoom = roomCode;
   gameRoomCode.textContent = 'VGM';
   lastPlayerCount = 0;
@@ -1047,7 +1047,12 @@ socketManager.on('vgmJoined', ({ roomCode, playerName, roundActive: isRoundActiv
     if (remaining > 0) {
       const initialProgress = (elapsed / serverRoundDuration) * 100;
 
-      addFileTransfer(initialProgress, { recordTime, duration: serverRoundDuration, coverThumb, startedAt: Date.now() - (serverTime - serverRoundStartTime), seed: serverRoundStartTime });
+      vgmChat.setBackwards(!!backwards);
+      addFileTransfer(initialProgress, { recordTime, duration: serverRoundDuration, coverThumb, startedAt: Date.now() - (serverTime - serverRoundStartTime), seed: serverRoundStartTime, backwards });
+      if (backwards && voteExtendBtn) {
+        voteExtendBtn.disabled = true;
+        voteExtendBtn.style.opacity = '0.5';
+      }
       audioPlayer.src = `/audio-stream/${currentAudioToken}`;
       audioPlayer.currentTime = elapsed / 1000;
       audioPlayer.play().catch(() => {});
@@ -1095,7 +1100,7 @@ socketManager.on('songReveal', (reveal) => {
   vgmChat.reveal(reveal);
 });
 
-socketManager.on('roundStart', ({ roundNumber: num, audioToken, duration, recordTime, roundStartTime: seed }) => {
+socketManager.on('roundStart', ({ roundNumber: num, audioToken, duration, recordTime, roundStartTime: seed, backwards }) => {
   log.info(`Round ${num} starting`);
   document.title = `SQRRR VGM · Ronda ${num}`;
   vgmPausedState = false;
@@ -1113,7 +1118,12 @@ socketManager.on('roundStart', ({ roundNumber: num, audioToken, duration, record
     gameUserName.textContent = currentUser.username;
   }
 
-  addFileTransfer(0, { recordTime, duration, seed });
+  vgmChat.setBackwards(!!backwards);
+  addFileTransfer(0, { recordTime, duration, seed, backwards });
+  if (backwards && voteExtendBtn) {
+    voteExtendBtn.disabled = true;
+    voteExtendBtn.style.opacity = '0.5';
+  }
 
   audioPlayer.src = `/audio-stream/${audioToken}`;
   audioPlayer.currentTime = 0;
@@ -1201,6 +1211,7 @@ socketManager.on('playerUsedHint', ({ playerName }) => {
 socketManager.on('roundEnd', ({ correctGame, correctSong, players }) => {
   log.info('Round ended', { correctGame, correctSong });
   vgmTimer.stop();
+  vgmChat.setBackwards(false);
   roundActive = false;
   audioManager.pause();
 

@@ -79,6 +79,19 @@ function ffmpegClip(url, start, out) {
   });
 }
 
+const reversedName = file => `${file.replace(/\.[^.]+$/, '')}.rev.m4a`;
+function reverseClip(file, seconds) {
+  const name = reversedName(file), out = path.join(AUDIO_DIR, name);
+  if (fs.existsSync(out)) return Promise.resolve(name);
+  return new Promise((resolve, reject) => {
+    const p = spawn(FFMPEG, ['-y', '-loglevel', 'error', '-t', String(seconds), '-i', path.join(AUDIO_DIR, file), '-vn', '-af', 'areverse', '-c:a', 'aac', '-b:a', '80k', '-movflags', '+faststart', out]);
+    const failed = error => { fs.unlink(out, () => {}); reject(error); };
+    const timer = setTimeout(() => p.kill('SIGKILL'), 20000);
+    p.on('error', e => { clearTimeout(timer); failed(e); });
+    p.on('close', code => { clearTimeout(timer); code === 0 ? resolve(name) : failed(new Error(`ffmpeg exit ${code}`)); });
+  });
+}
+
 const thumbs = new Map();
 function coverThumb(url) {
   if (!thumbs.has(url)) {
@@ -238,6 +251,7 @@ function setupHandlers(io, socket, { getLoggedInUsername, getUser, songs, addedS
     if (!entry || !(entry.addedBy === username || isAdmin(username))) return;
     removeSong(entry);
     fs.unlink(path.join(AUDIO_DIR, entry.file), () => {});
+    fs.unlink(path.join(AUDIO_DIR, reversedName(entry.file)), () => {});
     log('VGMADD', `${username} removed "${entry.song}" (${entry.game}) added by ${entry.addedBy}`);
     sendMine();
   });
@@ -307,7 +321,7 @@ function setupHandlers(io, socket, { getLoggedInUsername, getUser, songs, addedS
   });
 }
 
-module.exports = { setupHandlers, ffmpegClip, coverThumb, deriveGame, deriveSongs, CLIP };
+module.exports = { setupHandlers, ffmpegClip, reverseClip, coverThumb, deriveGame, deriveSongs, CLIP };
 
 if (require.main === module) {
   const [url, start] = process.argv.slice(2);

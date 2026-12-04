@@ -1202,6 +1202,48 @@ section.field-row {
   margin: 4px 0;
 }
 
+.msn-file-transfer {
+  position: relative;
+}
+
+.msn-file-transfer.reversed .msn-file-progress {
+  flex-direction: row-reverse;
+}
+
+.msn-file-flag {
+  position: absolute;
+  top: 5px;
+  right: 8px;
+  padding: 0 5px;
+  font-size: 9px;
+  line-height: 13px;
+  letter-spacing: 0.5px;
+  color: var(--color-white);
+  background: #7a3db8;
+  border-radius: 2px;
+}
+
+.backwards .msg-sender,
+.backwards .msg-text,
+.backwards .msg-system,
+.chat-msg.backwards > span,
+p.backwards,
+.backwards .msn-file-name,
+.backwards .msn-file-flag,
+.backwards .msn-file-record b {
+  unicode-bidi: bidi-override;
+  direction: rtl;
+}
+
+p.backwards,
+.backwards .msn-file-name {
+  text-align: left;
+}
+
+.backwards .hint-frame {
+  direction: rtl;
+}
+
 .msn-file-cover {
   flex: none;
   width: 80px;
