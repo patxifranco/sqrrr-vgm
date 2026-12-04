@@ -43,7 +43,7 @@ function init({ token, channel }) {
 }
 
 async function announce(text) {
-  if (!client || !client.isReady()) return;
+  if (process.env.DISCORD_ANNOUNCE === 'off' || !client || !client.isReady()) return;
   if (Date.now() - lastPost < QUIET_MS) return;
   lastPost = Date.now();
   try {
