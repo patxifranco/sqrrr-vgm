@@ -7,7 +7,9 @@ const EVERY = 60000;
 const SHORTEST = 30, LONGEST = 480;
 const COVER = / note ?blocks? /;
 const SKIP = / (tutorial|tutoriel|how to|build|reaction|review) /;
-const FILLER = new Set(['the', 'and', 'ost', 'mp3', 'main', 'theme', 'menu', 'title', 'song', 'music', 'original', 'soundtrack', 'screen', 'bgm']);
+const FILLER = new Set(['the', 'and', 'ost', 'mp3', 'main', 'theme', 'menu', 'title', 'song', 'music', 'original', 'soundtrack', 'screen', 'bgm',
+  'boss', 'battle', 'final', 'level', 'world', 'stage', 'overworld', 'intro', 'opening', 'ending', 'credits', 'shop', 'select', 'file', 'game', 'over', 'part', 'track', 'mix', 'version']);
+const OWN_NAME = 2;
 
 const norm = text => String(text || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
 const words = text => norm(String(text || '').replace(/^\s*\d+[\s.)-]+/, '')).split(' ').filter(w => (w.length > 2 || /\d/.test(w)) && !FILLER.has(w));
@@ -19,7 +21,7 @@ function fits(song, video) {
   const has = text => words(text).every(word => title.includes(` ${word} `));
   const length = seconds(video.duration);
   return COVER.test(title) && !SKIP.test(title) && length >= SHORTEST && length <= LONGEST
-    && has(song.song) && [song.game, ...(song.aliases || [])].some(name => words(name).length && has(name));
+    && has(song.song) && (words(song.song).length >= OWN_NAME || [song.game, ...(song.aliases || [])].some(name => words(name).length && has(name)));
 }
 
 async function find(song) {
@@ -82,5 +84,9 @@ if (require.main === module) {
   assert.ok(!fits(song('Minecraft', 'Rubedo'), video('C418 - Rubedo (Minecraft Volume Beta)')));
   assert.ok(!fits(song('Skyrim', 'Secunda'), video('Skyrim main theme, but in Minecraft Noteblocks!')));
   assert.ok(!fits(song('Battlefield 3', 'Main Theme'), video('Minecraft Note Blocks: Battlefield 4 Theme')));
+  assert.ok(fits(song('Banjo-Kazooie', 'Spiral Mountain'), video('Spiral Mountain - Minecraft Note Block Cover')));
+  assert.ok(fits(song('Wind Waker', 'Outset Island'), video('Outset Island In Minecraft Noteblocks')));
+  assert.ok(!fits(song('Plants vs. Zombies', 'Roof'), video('Up on the roof - note block cover')));
+  assert.ok(!fits(song('Kirby Super Star', 'Final Boss'), video('Final Boss - Sonic Mania (Note Block Cover)')));
   console.log('ok');
 }
