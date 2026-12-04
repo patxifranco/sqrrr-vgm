@@ -11,7 +11,7 @@ const BUTTON_TEXELS = 2;
 const BUTTON_SCALE = 0.86;
 
 const PALETTE = {
-  body: '#b0c6ed',
+  body: '#b3c1e8',
   shell: '#3a4fab',
   side: ['#7696ec', '#5067c7'],
   rim: ['#8cb4ff', '#6781e0'],
@@ -52,6 +52,7 @@ function draw(w, h) {
 <linearGradient id="wm9-rim" gradientUnits="userSpaceOnUse" x1="0" y1="14" x2="0" y2="25"><stop offset="0" stop-color="${P.rim[0]}"/><stop offset="0.35" stop-color="${P.rim[1]}" stop-opacity="0.9"/><stop offset="1" stop-color="${P.shell}" stop-opacity="0"/></linearGradient>
 <linearGradient id="wm9-pane" gradientUnits="userSpaceOnUse" x1="4" y1="0" x2="${LEFT}" y2="0"><stop offset="0" stop-color="${P.sheen}"/><stop offset="0.22" stop-color="${P.sheen}" stop-opacity="0.95"/><stop offset="1" stop-color="${P.sheen}" stop-opacity="0"/></linearGradient>
 <linearGradient id="wm9-tab" gradientUnits="userSpaceOnUse" x1="0" y1="1" x2="0" y2="24"><stop offset="0" stop-color="${P.sheen}" stop-opacity="0.9"/><stop offset="0.4" stop-color="${P.sheen}" stop-opacity="0.45"/><stop offset="1" stop-color="${P.sheen}" stop-opacity="0"/></linearGradient>
+<linearGradient id="wm9-lead" gradientUnits="userSpaceOnUse" x1="0" y1="${D - 44}" x2="0" y2="${D}"><stop offset="0" stop-color="${P.sheen}" stop-opacity="0"/><stop offset="1" stop-color="${P.sheen}" stop-opacity="0.95"/></linearGradient>
 <linearGradient id="wm9-foot" gradientUnits="userSpaceOnUse" x1="0" y1="${D}" x2="0" y2="${h}"><stop offset="0" stop-color="${P.sheen}" stop-opacity="0.95"/><stop offset="0.3" stop-color="${P.sheen}" stop-opacity="0.6"/><stop offset="0.62" stop-color="${P.deep}" stop-opacity="0.15"/><stop offset="1" stop-color="${P.deep}" stop-opacity="0.85"/></linearGradient>
 <linearGradient id="wm9-band" gradientUnits="userSpaceOnUse" x1="0" y1="18" x2="0" y2="42"><stop offset="0" stop-color="${P.band[0]}"/><stop offset="0.5" stop-color="${P.band[1]}"/><stop offset="1" stop-color="${P.band[2]}"/></linearGradient>
 <filter id="wm9-edge" x="-5%" y="-20%" width="110%" height="140%"><feGaussianBlur stdDeviation="0.55"/></filter>
@@ -66,7 +67,8 @@ function draw(w, h) {
 <g clip-path="url(#wm9-pale)">
 <rect x="4" y="25" width="${LEFT - 4}" height="${h}" fill="url(#wm9-pane)"/>
 <rect x="${T - 13}" y="0" width="${TAB + 13}" height="25" fill="url(#wm9-tab)"/>
-<rect x="${LEFT - 5}" y="${D}" width="${w}" height="${DECK}" fill="url(#wm9-foot)"/>
+<rect x="0" y="${D - 44}" width="${LEFT}" height="44.5" fill="url(#wm9-lead)"/>
+<rect x="0" y="${D}" width="${w}" height="${DECK}" fill="url(#wm9-foot)"/>
 <g transform="translate(${X},${D})" filter="url(#wm9-edge)"><path d="${bandPath}" fill="url(#wm9-band)"/></g>
 <path d="${pale}" transform="translate(0.9,1.4)" fill="none" stroke="${P.highlight}" stroke-width="1.2"/>
 </g>
