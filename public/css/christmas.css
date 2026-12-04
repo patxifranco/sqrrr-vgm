@@ -12,7 +12,7 @@ html.christmas body {
 }
 
 html.christmas .screen-container > .window::before,
-html.christmas .vgm-stage > .window::before {
+html.christmas .wm9::before {
   content: '';
   display: block;
   position: relative;
@@ -25,9 +25,13 @@ html.christmas .vgm-stage > .window::before {
   pointer-events: none;
 }
 
-html.christmas .vgm-stage > .window::before {
+html.christmas .wm9::before {
+  position: absolute;
+  left: calc(113 * var(--s));
+  right: -4px;
+  top: -20px;
   height: 36px;
-  margin: -22px -9px -14px;
+  margin: 0;
   border-width: 0 39px;
   border-image-width: 0 39px;
 }

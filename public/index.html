@@ -352,33 +352,20 @@
 
   <div id="game-screen" class="screen-container game-screen-container">
     <div id="vgm-stage" class="vgm-stage">
-    <div class="window game-window">
+    <div class="game-window">
+      <span id="game-room-code" style="display:none"></span>
 
-      <div class="title-bar">
-        <div class="title-bar-text">
-          <span>&#x1F3B5;</span> SQRRR VGM - Ronda <span id="round-number">1</span>
-        </div>
-        <div class="title-bar-controls">
-          <button aria-label="Minimize"></button>
-          <button aria-label="Maximize"></button>
-          <button aria-label="Close"></button>
-        </div>
-        <span id="game-room-code" style="display:none"></span>
-      </div>
-
-      <div class="window-body game-body">
-        <div class="game-toolbar">
-          <button id="back-to-hub-game">Volver al menú</button>
+      <div class="game-body">
+        <div id="wm9" class="wm9">
+        <div id="wm9-frame" class="wm9-frame"></div>
+        <div class="game-toolbar wm9-bar">
           <div class="game-toolbar-right">
             <button id="game-add-song-btn">Añadir canción</button>
             <button id="game-leaderboard-btn" class="slot-popup-btn" title="Leaderboards">&#x1F3C6;</button>
           </div>
+          <span class="wm9-round">SQRRR VGM · Ronda <span id="round-number">1</span></span>
+          <button id="back-to-hub-game">Volver al menú</button>
         </div>
-
-        <div id="wm9" class="wm9">
-        <div class="wm9-row wm9-top"><i class="wm9-tl"></i><i class="wm9-tm"></i><i class="wm9-tr"></i></div>
-        <div class="wm9-mid">
-        <i class="wm9-l"></i>
         <div class="game-main">
           <div class="game-left">
             <div class="msn-chat-header">
@@ -565,17 +552,9 @@
             </div>
           </div>
         </div>
-        <i class="wm9-r"></i>
-        </div>
-        <div class="wm9-row wm9-strip"><i class="wm9-sl"></i><i class="wm9-sm"></i><i class="wm9-sr"></i><span id="wm9-title" class="wm9-title"></span><span id="wm9-time" class="wm9-time"></span></div>
-        <div class="wm9-deck">
-          <i class="wm9-dl"></i><i class="wm9-dm"></i><i class="wm9-dr"></i>
-          <b class="wm9-back"></b><b class="wm9-forward"></b>
-          <div class="wm9-seek"><i class="wm9-seek-fill"></i><i class="wm9-seek-thumb"></i><div id="wm9-record" class="wm9-record" hidden><b>RÉCORD</b></div></div>
-          <b class="wm9-transports"></b><b class="wm9-pause"></b>
-          <div class="wm9-volume"><i class="wm9-volume-fill"></i><i class="wm9-volume-thumb"></i><input id="volume-slider" type="range" min="0" max="100" value="100" title="Volumen"></div>
-          <b class="wm9-minimize"></b><b class="wm9-return"></b>
-        </div>
+        <span id="wm9-title" class="wm9-title"></span><span id="wm9-time" class="wm9-time"></span>
+        <div class="wm9-seek"><i class="wm9-seek-fill"></i><i class="wm9-seek-thumb"></i><div id="wm9-record" class="wm9-record" hidden><b>RÉCORD</b></div></div>
+        <div class="wm9-volume"><i class="wm9-volume-fill"></i><i class="wm9-volume-thumb"></i><input id="volume-slider" type="range" min="0" max="100" value="100" title="Volumen"></div>
         </div>
       </div>
 

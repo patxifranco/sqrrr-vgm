@@ -179,8 +179,6 @@ body {
   max-height: 90vh;
 }
 
-.game-window .title-bar,
-.game-toolbar,
 .game-main {
   zoom: 1.2;
 }
@@ -503,7 +501,6 @@ section.field-row {
 
 .game-screen-container .game-window {
   position: relative;
-  padding: 3px;
 }
 
 .game-body {
