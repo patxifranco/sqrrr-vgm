@@ -12,7 +12,8 @@ html.christmas body {
 }
 
 html.christmas .screen-container > .window::before,
-html.christmas .wm9::before {
+html.christmas .wm9::before,
+html.christmas .wm9::after {
   content: '';
   display: block;
   position: relative;
@@ -25,15 +26,25 @@ html.christmas .wm9::before {
   pointer-events: none;
 }
 
-html.christmas .wm9::before {
+html.christmas .wm9::before,
+html.christmas .wm9::after {
   position: absolute;
-  left: calc(104 * var(--s));
+  left: auto;
   right: -4px;
   top: -20px;
+  width: calc(190 * var(--s) + 4px);
+  box-sizing: border-box;
   height: 36px;
   margin: 0;
   border-width: 0 39px;
   border-image-width: 0 39px;
+}
+
+html.christmas .wm9::after {
+  left: 6px;
+  right: calc(208 * var(--s));
+  top: calc(14 * var(--s) - 26px);
+  width: auto;
 }
 
 @keyframes xmas-hit {

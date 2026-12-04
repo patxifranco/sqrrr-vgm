@@ -9,7 +9,7 @@
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
-  padding: calc(26 * var(--s)) calc(7 * var(--s)) calc(78 * var(--s)) calc(40 * var(--s));
+  padding: calc(29 * var(--s)) calc(7 * var(--s)) calc(78 * var(--s)) calc(70 * var(--s));
 }
 
 .wm9-frame {
@@ -25,9 +25,9 @@
 
 .wm9-buttons {
   position: absolute;
-  left: calc(12 * var(--s));
+  left: calc(64 * var(--s));
   bottom: 0;
-  width: calc(100% - 12 * var(--s));
+  width: calc(100% - 64 * var(--s));
   height: calc(60 * var(--s));
 }
 
@@ -43,27 +43,70 @@
 }
 
 .wm9 .wm9-bar {
-  position: absolute;
-  left: calc(124 * var(--s));
-  right: calc(12 * var(--s));
-  top: calc(3 * var(--s));
-  height: calc(19 * var(--s));
-  z-index: 3;
+  flex: none;
+  height: calc(24 * var(--s));
   display: flex;
-  align-items: center;
-  gap: calc(4 * var(--s));
-  padding: 0;
+  align-items: stretch;
+  padding: 0 calc(3 * var(--s));
   border: 0;
-  background: none;
+  background: linear-gradient(180deg, #4459ad 0%, #3c4bb3 30%, #4654bd 100%);
 }
 
 .wm9-bar .game-toolbar-right {
   width: auto;
   margin: 0;
-  gap: calc(4 * var(--s));
+  gap: 0;
+  align-items: stretch;
 }
 
-.wm9-bar button {
+.wm9-bar button,
+.wm9-bar #game-add-song-btn {
+  min-width: 0;
+  min-height: 0;
+  height: auto;
+  margin: calc(2 * var(--s)) 0;
+  padding: 0 calc(7 * var(--s));
+  font: bold calc(7.5 * var(--s)) / calc(20 * var(--s)) Tahoma, 'Segoe UI', sans-serif;
+  color: #ffffff;
+  text-shadow: 0 1px 0 rgba(12, 22, 90, 0.7);
+  border: 0;
+  border-radius: calc(1.5 * var(--s));
+  background: none;
+  box-shadow: none;
+}
+
+.wm9-bar button:hover {
+  background: rgba(255, 255, 255, 0.2);
+  box-shadow: none;
+}
+
+.wm9-bar button:active {
+  background: rgba(10, 20, 90, 0.35);
+  box-shadow: none;
+}
+
+.wm9-bar .slot-popup-btn {
+  width: calc(20 * var(--s));
+  padding: 0;
+  font-size: calc(9 * var(--s));
+  line-height: calc(20 * var(--s));
+  transform: none;
+}
+
+.wm9-tab {
+  position: absolute;
+  z-index: 3;
+  top: calc(3 * var(--s));
+  right: calc(8 * var(--s));
+  width: calc(176 * var(--s));
+  height: calc(19 * var(--s));
+  display: flex;
+  align-items: center;
+  gap: calc(5 * var(--s));
+}
+
+.wm9-tab button {
+  flex: none;
   min-width: 0;
   min-height: 0;
   height: calc(16 * var(--s));
@@ -76,31 +119,29 @@
   box-shadow: 0 1px 0 rgba(255, 255, 255, 0.7);
 }
 
-.wm9-bar button:hover {
+.wm9-tab button:hover {
   background: linear-gradient(180deg, #ffffff 0%, #f1fbee 30%, #d9f1d2 55%, #b9e6b4 80%, #a9dea6 100%);
 }
 
-.wm9-bar button:active {
+.wm9-tab button:active {
   background: linear-gradient(180deg, #c0e0f0 0%, #e5e7f4 60%, #ffffff 100%);
-}
-
-.wm9-bar .slot-popup-btn {
-  width: calc(16 * var(--s));
-  padding: 0;
-  font-size: calc(8 * var(--s));
-  line-height: calc(15 * var(--s));
-  transform: none;
 }
 
 .wm9-round {
   flex: 1;
   min-width: 0;
-  padding-left: calc(6 * var(--s));
-  font: bold calc(7 * var(--s)) / calc(19 * var(--s)) Tahoma, 'Segoe UI', sans-serif;
-  color: #2c3f7c;
+  height: calc(16 * var(--s));
+  box-sizing: border-box;
+  padding: 0 calc(5 * var(--s));
+  font: bold calc(7 * var(--s)) / calc(15 * var(--s)) Tahoma, 'Segoe UI', sans-serif;
+  color: #1d2a6b;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  border: 1px solid #9aa6c4;
+  border-radius: calc(2 * var(--s));
+  background: linear-gradient(180deg, #f4f8ff 0%, #dfe7fb 55%, #c9d6f3 100%);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.8);
 }
 
 .wm9-title,
@@ -116,7 +157,7 @@
 }
 
 .wm9-title {
-  left: calc(47 * var(--s));
+  left: calc(77 * var(--s));
   right: calc(74 * var(--s));
   overflow: hidden;
   text-overflow: ellipsis;
@@ -129,7 +170,7 @@
 .wm9-track {
   position: absolute;
   z-index: 2;
-  left: calc(12 * var(--s));
+  left: calc(64 * var(--s));
   right: 0;
   bottom: calc(46 * var(--s));
   height: calc(14 * var(--s));
@@ -151,7 +192,7 @@
 .wm9-seek {
   position: absolute;
   z-index: 3;
-  left: calc(52 * var(--s));
+  left: calc(104 * var(--s));
   right: calc(43 * var(--s));
   bottom: calc(46 * var(--s));
   height: calc(13 * var(--s));
@@ -226,7 +267,7 @@
 .wm9-volume {
   position: absolute;
   z-index: 3;
-  left: calc(162 * var(--s));
+  left: calc(214 * var(--s));
   bottom: calc(17 * var(--s));
   width: calc(68 * var(--s));
   height: calc(18 * var(--s));

@@ -6,26 +6,28 @@ const record = document.getElementById('wm9-record');
 const volume = document.getElementById('volume-slider');
 
 const IDLE = 'SQRRR VGM';
-const TOP = 26, LEFT = 40, RIGHT = 7, FOOT = 78, DECK = 60;
+const TOP = 29, LEFT = 70, RIGHT = 7, FOOT = 78, DECK = 60, TAB = 200;
 const BUTTON_TEXELS = 2;
 const BUTTON_SCALE = 0.86;
 
 const PALETTE = {
-  body: '#c0d3ea',
-  tube: ['#b7ccea', '#7085c3', '#45549c'],
-  shadow: '#61647f',
+  body: '#b0c6ed',
+  shell: '#3a4fab',
+  side: ['#7696ec', '#5067c7'],
+  rim: ['#8cb4ff', '#6781e0'],
+  outline: '#4660b8',
+  seam: '#16287a',
+  shadow: '#1c2a66',
   highlight: '#fafdff',
   sheen: '#ffffff',
-  deep: '#8d9bb6',
+  deep: '#93a3d6',
   screen: '#000000',
   button: ['#ffffff', '#f0f3fa', '#c3e0f2'],
   ring: '#6a7780',
   socket: '#8f9bb9',
   glyph: ['#182b3c', '#33597c', '#547fa5'],
-  trough: ['#789c8c', '#bbdeae'],
-  troughEdge: '#8b97b8',
   ramp: ['#9faacb', '#aebcdb'],
-  band: ['#515fa2', '#6c7dbe', '#9eb6e0'],
+  band: ['#8598c6', '#a9b8de', '#cfdefd'],
   glint: '#ffffff',
   disabled: '#a4a9b8'
 };
@@ -37,40 +39,49 @@ function button(cx, cy, r) {
 
 function draw(w, h) {
   const P = PALETTE;
-  const S = h - FOOT, D = h - DECK, dw = w - 12, bar = LEFT - 6;
-  const crown = `M0,20 A13,13 0 0 1 13,7 L92,7 C97,7 99,6 102,3.5 L104,1.6 Q105.8,0 108.5,0 L${w - 9},0 A9,9 0 0 1 ${w},9`;
-  const hull = `${crown} L${w},${h - 27} A9,9 0 0 1 ${w - 9},${h - 18} L245,${h - 18} C241,${h - 18} 238,${h - 15.5} 234,${h - 12.5} L226.5,${h - 5} C223.5,${h - 2} 220,${h} 215,${h} L19,${h} C8,${h} 0,${h - 8} 0,${h - 20} Z`;
-  const hole = `M${LEFT + 2},${TOP} L${w - RIGHT - 2},${TOP} Q${w - RIGHT},${TOP} ${w - RIGHT},${TOP + 2} L${w - RIGHT},${S + 13.5} Q${w - RIGHT},${S + 17} ${w - RIGHT - 3.5},${S + 17} L${LEFT + 3.5},${S + 17} Q${LEFT},${S + 17} ${LEFT},${S + 13.5} L${LEFT},${TOP + 2} Q${LEFT},${TOP} ${LEFT + 2},${TOP} Z`;
+  const S = h - FOOT, D = h - DECK, X = LEFT - 6, dw = w - X, T = w - TAB, bx = X + 233;
+  const hull = `M0,24 A10,10 0 0 1 10,14 L${T - 12},14 C${T},14 ${T},0 ${T + 12},0 L${w - 9},0 A9,9 0 0 1 ${w},9 L${w},${h - 27} A9,9 0 0 1 ${w - 9},${h - 18} L${bx},${h - 18} C${bx - 4},${h - 18} ${bx - 7},${h - 15.5} ${bx - 11},${h - 12.5} L${bx - 18.5},${h - 5} C${bx - 21.5},${h - 2} ${bx - 25},${h} ${bx - 30},${h} L${LEFT + 14},${h} C${LEFT + 5},${h} ${LEFT},${h - 6} ${LEFT - 4},${h - 14} L12,${h - 32} C5,${h - 34} 0,${h - 39} 0,${h - 47} Z`;
+  const pale = `M4,48 A10,10 0 0 1 14,38 L${LEFT - 26},38 C${LEFT - 13},38 ${LEFT - 14},25 ${LEFT - 1},25 L${T - 24},25 C${T - 15},25 ${T - 13},20 ${T - 13},12 L${T - 13},-2 L${w + 2},-2 L${w + 2},${h + 2} L${LEFT - 5},${h + 2} L${LEFT - 5},${S + 32} C${LEFT - 5},${S + 23} ${LEFT - 9},${S + 19} ${LEFT - 16},${S + 16} L12,${S - 3} C7,${S - 5} 4,${S - 9} 4,${S - 15} Z`;
+  const hole = `M${LEFT + 3},${TOP} L${w - RIGHT - 2},${TOP} Q${w - RIGHT},${TOP} ${w - RIGHT},${TOP + 2} L${w - RIGHT},${S + 13.5} Q${w - RIGHT},${S + 17} ${w - RIGHT - 3.5},${S + 17} L${LEFT + 3.5},${S + 17} Q${LEFT},${S + 17} ${LEFT},${S + 13.5} L${LEFT},${TOP + 3} Q${LEFT},${TOP} ${LEFT + 3},${TOP} Z`;
   const bandPath = `M${dw},18 L266,18 C258,18 255,19.5 252,22 L236,37 C234,39 233,40.5 232.5,42 L${dw - 9},42 A9,9 0 0 0 ${dw},33 Z`;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="100%" height="100%" preserveAspectRatio="none">
 <defs>
-<linearGradient id="wm9-trough" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${P.trough[0]}"/><stop offset="1" stop-color="${P.trough[1]}"/></linearGradient>
 <linearGradient id="wm9-ramp" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${P.ramp[0]}"/><stop offset="1" stop-color="${P.ramp[1]}"/></linearGradient>
-<linearGradient id="wm9-side" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="${bar}" y2="0"><stop offset="0" stop-color="${P.tube[0]}" stop-opacity="0.85"/><stop offset="0.3" stop-color="${P.tube[0]}" stop-opacity="0.2"/><stop offset="0.6" stop-color="${P.tube[2]}" stop-opacity="0"/><stop offset="1" stop-color="${P.tube[2]}" stop-opacity="0.75"/></linearGradient>
-<linearGradient id="wm9-tab" gradientUnits="userSpaceOnUse" x1="0" y1="7" x2="0" y2="20"><stop offset="0" stop-color="${P.tube[0]}" stop-opacity="0.85"/><stop offset="0.35" stop-color="${P.tube[0]}" stop-opacity="0.15"/><stop offset="0.65" stop-color="${P.tube[2]}" stop-opacity="0"/><stop offset="1" stop-color="${P.tube[2]}" stop-opacity="0.75"/></linearGradient>
+<linearGradient id="wm9-face" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${P.button[0]}"/><stop offset="0.52" stop-color="${P.button[1]}"/><stop offset="1" stop-color="${P.button[2]}"/></linearGradient>
+<linearGradient id="wm9-side" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="${LEFT - 5}" y2="0"><stop offset="0" stop-color="${P.side[0]}"/><stop offset="0.5" stop-color="${P.side[1]}"/><stop offset="1" stop-color="${P.shell}"/></linearGradient>
+<linearGradient id="wm9-rim" gradientUnits="userSpaceOnUse" x1="0" y1="14" x2="0" y2="25"><stop offset="0" stop-color="${P.rim[0]}"/><stop offset="0.35" stop-color="${P.rim[1]}" stop-opacity="0.9"/><stop offset="1" stop-color="${P.shell}" stop-opacity="0"/></linearGradient>
+<linearGradient id="wm9-pane" gradientUnits="userSpaceOnUse" x1="4" y1="0" x2="${LEFT}" y2="0"><stop offset="0" stop-color="${P.sheen}"/><stop offset="0.22" stop-color="${P.sheen}" stop-opacity="0.95"/><stop offset="1" stop-color="${P.sheen}" stop-opacity="0"/></linearGradient>
+<linearGradient id="wm9-tab" gradientUnits="userSpaceOnUse" x1="0" y1="1" x2="0" y2="24"><stop offset="0" stop-color="${P.sheen}" stop-opacity="0.9"/><stop offset="0.4" stop-color="${P.sheen}" stop-opacity="0.45"/><stop offset="1" stop-color="${P.sheen}" stop-opacity="0"/></linearGradient>
 <linearGradient id="wm9-foot" gradientUnits="userSpaceOnUse" x1="0" y1="${D}" x2="0" y2="${h}"><stop offset="0" stop-color="${P.sheen}" stop-opacity="0.95"/><stop offset="0.3" stop-color="${P.sheen}" stop-opacity="0.6"/><stop offset="0.62" stop-color="${P.deep}" stop-opacity="0.15"/><stop offset="1" stop-color="${P.deep}" stop-opacity="0.85"/></linearGradient>
 <linearGradient id="wm9-band" gradientUnits="userSpaceOnUse" x1="0" y1="18" x2="0" y2="42"><stop offset="0" stop-color="${P.band[0]}"/><stop offset="0.5" stop-color="${P.band[1]}"/><stop offset="1" stop-color="${P.band[2]}"/></linearGradient>
 <filter id="wm9-edge" x="-5%" y="-20%" width="110%" height="140%"><feGaussianBlur stdDeviation="0.55"/></filter>
-<filter id="wm9-haze" x="-10%" y="-100%" width="120%" height="300%"><feGaussianBlur stdDeviation="2.4"/></filter>
 <clipPath id="wm9-hull"><path d="${hull} ${hole}" clip-rule="evenodd"/></clipPath>
+<clipPath id="wm9-pale"><path d="${pale}"/></clipPath>
 </defs>
-<path d="${hull} ${hole}" fill-rule="evenodd" fill="${P.body}"/>
+<path d="${hull} ${hole}" fill-rule="evenodd" fill="${P.shell}"/>
 <g clip-path="url(#wm9-hull)">
-<path d="M108.5,0 L${w},0 L${w},9 L104,9 Z" fill="${P.sheen}" opacity="0.5" filter="url(#wm9-haze)"/>
-<path d="M0,${D} L0,20 A13,13 0 0 1 13,7 L92,7 L62,20 L${bar},20 L${bar},${D} Z" fill="${P.tube[1]}"/>
-<path d="M13,7 L92,7 L62,20 L13,20 Z" fill="url(#wm9-tab)"/>
-<rect x="0" y="20" width="${bar}" height="${D - 20}" fill="url(#wm9-side)"/>
-<path d="M93,7.6 L63,20.6 L${bar + 0.6},20.6 L${bar + 0.6},${D}" fill="none" stroke="${P.highlight}" stroke-width="1.2"/>
-<rect x="0" y="${D}" width="${w}" height="${DECK}" fill="url(#wm9-foot)"/>
-<g transform="translate(12,${D})" filter="url(#wm9-edge)"><path d="${bandPath}" fill="url(#wm9-band)"/></g>
-<path d="${hull}" fill="none" stroke="${P.shadow}" stroke-width="2" opacity="0.9"/>
-<path d="M1.5,${h - 20} L1.5,20 A11.5,11.5 0 0 1 13,8.5 L92,8.5 C97.6,8.5 100,7.2 103,4.6 L105,2.8 Q106.4,1.5 108.5,1.5 L${w - 9},1.5" fill="none" stroke="${P.highlight}" stroke-width="1.2"/>
-<path d="${hole}" fill="none" stroke="${P.shadow}" stroke-width="3"/>
+<rect x="0" y="0" width="${LEFT - 5}" height="${h}" fill="url(#wm9-side)"/>
+<rect x="0" y="14" width="${w}" height="11" fill="url(#wm9-rim)"/>
+<path d="${pale}" fill="${P.body}"/>
+<g clip-path="url(#wm9-pale)">
+<rect x="4" y="25" width="${LEFT - 4}" height="${h}" fill="url(#wm9-pane)"/>
+<rect x="${T - 13}" y="0" width="${TAB + 13}" height="25" fill="url(#wm9-tab)"/>
+<rect x="${LEFT - 5}" y="${D}" width="${w}" height="${DECK}" fill="url(#wm9-foot)"/>
+<g transform="translate(${X},${D})" filter="url(#wm9-edge)"><path d="${bandPath}" fill="url(#wm9-band)"/></g>
+<path d="${pale}" transform="translate(0.9,1.4)" fill="none" stroke="${P.highlight}" stroke-width="1.2"/>
+</g>
+<path d="${pale}" fill="none" stroke="${P.seam}" stroke-width="1.2" opacity="0.85"/>
+<path d="${hull}" fill="none" stroke="${P.outline}" stroke-width="2"/>
+<path d="M1.5,${h - 47} L1.5,24 A8.5,8.5 0 0 1 10,15.5 L${T - 12},15.5 C${T + 1},15.5 ${T - 1},1.5 ${T + 12},1.5 L${w - 9},1.5" fill="none" stroke="${P.rim[0]}" stroke-width="1.2"/>
+<circle cx="12" cy="25.7" r="6.2" fill="${P.rim[0]}" opacity="0.75"/>
+<circle cx="12" cy="25" r="5.4" fill="url(#wm9-face)" stroke="${P.seam}" stroke-width="0.8"/>
+<path d="M9.9,24.2 L12,22.4 L14.1,24.2 M9.9,25.8 L12,27.6 L14.1,25.8" fill="none" stroke="${P.glyph[1]}" stroke-width="1.1"/>
+<path d="${hole}" fill="none" stroke="${P.shadow}" stroke-width="2.6"/>
 <path d="M${LEFT + 3},${S + 18.6} L${w - RIGHT - 3},${S + 18.6}" fill="none" stroke="${P.highlight}" stroke-width="1.1"/>
 <path d="M${w - RIGHT + 1.6},${TOP + 3} L${w - RIGHT + 1.6},${S + 14}" fill="none" stroke="${P.highlight}" stroke-width="1.1"/>
 </g>
 <path d="M${LEFT},${S} L${w - RIGHT},${S} L${w - RIGHT},${S + 13.5} Q${w - RIGHT},${S + 17} ${w - RIGHT - 3.5},${S + 17} L${LEFT + 3.5},${S + 17} Q${LEFT},${S + 17} ${LEFT},${S + 13.5} Z" fill="${P.screen}"/>
-<g transform="translate(12,${D})">
+<g transform="translate(${X},${D})">
 <path d="M152,38.2 L210.8,38.2" fill="none" stroke="${P.glint}" stroke-width="1.1" stroke-linecap="round"/>
 <path d="M152,36.6 L214.5,30.8 L210.5,37.6 L152,37.6 Z" fill="url(#wm9-ramp)"/>
 </g>
@@ -131,7 +142,7 @@ function fit() {
   if (w < 340 || h < 160 || frame.dataset.size === `${w}x${h}`) return;
   frame.dataset.size = `${w}x${h}`;
   frame.innerHTML = draw(w, h);
-  lowRes(w - 12);
+  lowRes(w - LEFT + 6);
 }
 
 new ResizeObserver(fit).observe(root);
