@@ -319,3 +319,68 @@
   margin: 0;
   opacity: 0;
 }
+
+.wm9 .msn-chat-header {
+  padding: 4px 9px;
+  color: #000000;
+  background: linear-gradient(180deg, #f1ecd6 0%, #ece7ca 70%, #dcd8bb 100%);
+  border-bottom: 1px solid #a9a78f;
+}
+
+.wm9 .msn-chat-status {
+  color: #5d5a45;
+}
+
+.wm9 .game-input-area {
+  border-top: 1px solid #d6dbee;
+  background: #ffffff;
+}
+
+.wm9 .start-bar,
+.wm9 .typing-indicator {
+  color: #5a6a9c;
+  background: #ffffff;
+  border-bottom: 0;
+}
+
+.wm9 .msn-format-bar {
+  background: linear-gradient(180deg, #7696ec 0%, #5067c7 50%, #3a4fab 100%);
+  border-top: 1px solid #1c2a66;
+  border-bottom: 1px solid #1c2a66;
+}
+
+.wm9 .msn-toolbar-btn {
+  color: #ffffff;
+  font-weight: bold;
+  text-shadow: 0 1px 0 rgba(12, 22, 90, 0.7);
+  border-radius: 3px;
+}
+
+.wm9 .msn-toolbar-btn:hover {
+  background: rgba(255, 255, 255, 0.2);
+  border-color: rgba(255, 255, 255, 0.45);
+}
+
+.wm9 .msn-toolbar-btn:disabled:hover {
+  background: transparent;
+  border-color: transparent;
+}
+
+.wm9 .msn-toolbar-label {
+  color: #dbe4ff;
+}
+
+.wm9 .msn-toolbar-divider {
+  background: #1c2a66;
+  box-shadow: 1px 0 0 rgba(255, 255, 255, 0.3);
+}
+
+.wm9 .msn-input-row {
+  background: #0f1434;
+}
+
+.wm9 .msn-input-row input[type="text"] {
+  border: 1px solid #7696ec;
+  border-radius: 0;
+  box-shadow: none;
+}
