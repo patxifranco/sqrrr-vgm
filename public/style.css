@@ -1231,14 +1231,24 @@ section.field-row {
 p.backwards,
 .backwards .msn-file-name,
 .backwards .msn-file-flag,
+.backwards .msn-file-meta div,
 .backwards .msn-file-record b {
   unicode-bidi: bidi-override;
   direction: rtl;
 }
 
 p.backwards,
+.backwards .msn-file-meta div,
 .backwards .msn-file-name {
   text-align: left;
+}
+
+.msn-file-transfer.flipping {
+  animation: reveal-flip 0.6s ease-in-out;
+}
+
+@keyframes reveal-flip {
+  50% { transform: perspective(700px) rotateY(90deg); }
 }
 
 .backwards .hint-frame {

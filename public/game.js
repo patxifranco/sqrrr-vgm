@@ -672,7 +672,8 @@ document.addEventListener('keydown', (e) => {
   if (e.ctrlKey && !e.altKey && (e.key === 'g' || e.key === 'G')) { e.preventDefault(); if (gifBtn) gifBtn.click(); return; }
   if (e.ctrlKey && !e.altKey && (e.key === 'e' || e.key === 'E')) { e.preventDefault(); if (emoticonBtn) emoticonBtn.click(); return; }
   if (e.key === 'Escape') {
-    for (const p of [fontPopup, betPopup, inkPopup, emoticonPopup, gifPopup, lastPopup]) if (p) p.style.display = 'none';
+    for (const p of [fontPopup, betPopup, inkPopup, emoticonPopup, lastPopup]) if (p) p.style.display = 'none';
+    if (gifPopup) closeGifs();
     return;
   }
   const a = document.activeElement;
@@ -1208,7 +1209,7 @@ socketManager.on('hintResult', ({ success, hint, hintPoints: newPoints, reason }
 
 socketManager.on('playerUsedHint', ({ playerName }) => {
   if (currentUser && playerName !== currentUser.username) {
-    addMsnMessage('', `${playerName} used a hint`, true);
+    addMsnMessage('', `${playerName} ha usado una pista`, true);
   }
 });
 
@@ -1691,6 +1692,14 @@ const gifSearch = document.getElementById('gif-search');
 const gifGrid = document.getElementById('gif-grid');
 let gifTimer = null;
 let gifSeq = 0;
+function closeGifs() {
+  gifPopup.style.display = 'none';
+  if (!gifSearch.value) return;
+  clearTimeout(gifTimer);
+  gifSeq++;
+  gifSearch.value = '';
+  gifGrid.innerHTML = '';
+}
 async function loadGifs(q) {
   const seq = ++gifSeq;
   gifGrid.innerHTML = '<div class="gif-empty">Buscando...</div>';
@@ -1713,8 +1722,9 @@ if (gifBtn) {
   gifBtn.addEventListener('click', (e) => {
     e.stopPropagation();
     const open = gifPopup.style.display === 'none';
-    gifPopup.style.display = open ? 'block' : 'none';
+    if (!open) closeGifs();
     if (open) {
+      gifPopup.style.display = 'block';
       if (!gifGrid.children.length) loadGifs(gifSearch.value.trim());
       gifSearch.focus();
     }
@@ -1725,16 +1735,16 @@ if (gifBtn) {
   });
   gifSearch.addEventListener('keydown', (e) => {
     e.stopPropagation();
-    if (e.key === 'Escape') gifPopup.style.display = 'none';
+    if (e.key === 'Escape') closeGifs();
   });
   gifGrid.addEventListener('click', (e) => {
     const url = e.target.dataset ? e.target.dataset.url : null;
     if (!url) return;
     socket.emit('sendGif', url);
-    gifPopup.style.display = 'none';
+    closeGifs();
   });
   documentListeners.gifPopupClose = (e) => {
-    if (!gifPopup.contains(e.target) && !gifBtn.contains(e.target)) gifPopup.style.display = 'none';
+    if (!gifPopup.contains(e.target) && !gifBtn.contains(e.target)) closeGifs();
   };
   document.addEventListener('click', documentListeners.gifPopupClose);
 }

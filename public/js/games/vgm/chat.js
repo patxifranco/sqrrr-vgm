@@ -110,6 +110,8 @@ function richText(text) {
   }, '');
 }
 
+const REVEAL_FLIP_HOLD_MS = 1300;
+const REVEAL_FLIP_MS = 600;
 const PROGRESS_SEGMENT_COUNT = 20;
 const MAX_MESSAGES = 100;
 const COVER_SIZE = 64;
@@ -432,9 +434,19 @@ class VGMChat {
   }
 
   reveal({ title, lines = [], actions = '', cover, order, info } = {}) {
-    this.addFileTransfer(100, { backwards: !!this._flag });
+    const flipped = !!this._flag;
+    this.addFileTransfer(100, { backwards: flipped });
     this._flag = false;
-    this._transfer.querySelector('.msn-file-transfer').classList.add('revealed');
+    const box = this._transfer.querySelector('.msn-file-transfer');
+    box.classList.add('revealed');
+    if (flipped) {
+      this._transfer.classList.add('backwards');
+      setTimeout(() => {
+        box.classList.add('flipping');
+        setTimeout(() => { for (const el of this.container.querySelectorAll('.backwards')) el.classList.remove('backwards'); }, REVEAL_FLIP_MS / 2);
+        setTimeout(() => box.classList.remove('flipping'), REVEAL_FLIP_MS);
+      }, REVEAL_FLIP_HOLD_MS);
+    }
     this._fileNameElement.innerHTML = title;
     const buttons = this._transfer.querySelector('.msn-file-actions');
     buttons.innerHTML = actions;

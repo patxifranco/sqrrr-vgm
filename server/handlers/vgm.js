@@ -954,17 +954,17 @@ function setupHandlers(io, socket, context) {
     }
 
     if (player.usedHintThisRound) {
-      socket.emit('hintResult', { success: false, reason: 'Already used hint this round' });
+      socket.emit('hintResult', { success: false, reason: 'Ya has usado una pista en esta ronda' });
       return;
     }
 
     if (player.guessedGame) {
-      socket.emit('hintResult', { success: false, reason: 'Already guessed the game' });
+      socket.emit('hintResult', { success: false, reason: 'Ya has adivinado el juego' });
       return;
     }
 
     if (player.hintPoints < 4) {
-      socket.emit('hintResult', { success: false, reason: `Need 4 hint points (you have ${player.hintPoints})` });
+      socket.emit('hintResult', { success: false, reason: `Necesitas 4 puntos de pista (tienes ${player.hintPoints})` });
       return;
     }
 
