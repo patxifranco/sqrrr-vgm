@@ -222,6 +222,7 @@ class VGMChat {
 
   setBackwards(on) {
     this._backwards = on;
+    if (on) this._flag = true;
   }
 
   append(el) {
@@ -431,8 +432,8 @@ class VGMChat {
   }
 
   reveal({ title, lines = [], actions = '', cover, order, info } = {}) {
-    if (!this._transfer) this.addFileTransfer(100);
-    this._transfer.classList.remove('backwards');
+    this.addFileTransfer(100, { backwards: !!this._flag });
+    this._flag = false;
     this._transfer.querySelector('.msn-file-transfer').classList.add('revealed');
     this._fileNameElement.innerHTML = title;
     const buttons = this._transfer.querySelector('.msn-file-actions');

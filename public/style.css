@@ -180,11 +180,14 @@ body {
 }
 
 .game-window .title-bar,
-.game-body {
+.game-toolbar,
+.game-main {
   zoom: 1.2;
 }
 
 .game-window {
+  display: flex;
+  flex-direction: column;
   width: 1640px;
   height: 940px;
   min-width: 600px;
@@ -506,7 +509,8 @@ section.field-row {
 .game-body {
   display: flex;
   flex-direction: column;
-  height: calc(100% - 21px);
+  flex: 1;
+  min-height: 0;
   margin: 0;
   padding: 0 !important;
 }

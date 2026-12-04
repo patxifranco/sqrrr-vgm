@@ -1,6 +1,7 @@
 import { timerManager, socketManager, audioManager, logger, escapeHtml } from './js/core/index.js';
 import { vgmChat, mangle } from './js/games/vgm/chat.js';
 import { vgmTimer } from './js/games/vgm/timer.js';
+import { vgmPlayer } from './js/games/vgm/player.js';
 import { windowControls } from './js/games/vgm/window-controls.js';
 import { createHands } from './js/hands.js';
 import { leaderboardUI } from './js/ui/leaderboard.js';
@@ -428,12 +429,8 @@ function addStartVGMButton() {
   vgmChat.addStartButton();
 }
 
-function addFileTransfer(initialProgress = 0, options = {}) {
-  vgmChat.addFileTransfer(initialProgress, options);
-}
-
 function updateProgressSegments(percent) {
-  vgmChat.updateProgress(percent);
+  vgmPlayer.progress(percent);
 }
 
 function addCorrectGuessMessage(playerName, timeInSeconds, isGame, sonicType = null) {
@@ -1022,7 +1019,7 @@ socketManager.on('lobbyJoined', ({ roomCode, playerName }) => {
   showScreen('lobby');
 });
 
-socketManager.on('vgmJoined', ({ roomCode, playerName, roundActive: isRoundActive, autoPlayActive: isAutoPlayActive, roundNumber: currentRoundNum, currentAudioToken, roundStartTime: serverRoundStartTime, roundDuration: serverRoundDuration, recordTime, coverThumb, serverTime, backwards }) => {
+socketManager.on('vgmJoined', ({ roomCode, playerName, roundActive: isRoundActive, autoPlayActive: isAutoPlayActive, roundNumber: currentRoundNum, currentAudioToken, roundStartTime: serverRoundStartTime, roundDuration: serverRoundDuration, recordTime, backwards }) => {
   currentRoom = roomCode;
   gameRoomCode.textContent = 'VGM';
   lastPlayerCount = 0;
@@ -1045,10 +1042,8 @@ socketManager.on('vgmJoined', ({ roomCode, playerName, roundActive: isRoundActiv
     const remaining = serverRoundDuration - elapsed;
 
     if (remaining > 0) {
-      const initialProgress = (elapsed / serverRoundDuration) * 100;
-
       vgmChat.setBackwards(!!backwards);
-      addFileTransfer(initialProgress, { recordTime, duration: serverRoundDuration, coverThumb, startedAt: Date.now() - (serverTime - serverRoundStartTime), seed: serverRoundStartTime, backwards });
+      vgmPlayer.start({ duration: serverRoundDuration, recordTime, backwards: !!backwards });
       if (backwards && voteExtendBtn) {
         voteExtendBtn.disabled = true;
         voteExtendBtn.style.opacity = '0.5';
@@ -1092,15 +1087,11 @@ socketManager.on('chatMessage', ({ system, message }) => {
   addMessage(chatMessages, message, system ? 'system-message' : '');
 });
 
-socketManager.on('roundCover', ({ thumb }) => {
-  vgmChat.setCover(thumb);
-});
-
 socketManager.on('songReveal', (reveal) => {
   vgmChat.reveal(reveal);
 });
 
-socketManager.on('roundStart', ({ roundNumber: num, audioToken, duration, recordTime, roundStartTime: seed, backwards }) => {
+socketManager.on('roundStart', ({ roundNumber: num, audioToken, duration, recordTime, backwards }) => {
   log.info(`Round ${num} starting`);
   document.title = `SQRRR VGM · Ronda ${num}`;
   vgmPausedState = false;
@@ -1119,7 +1110,7 @@ socketManager.on('roundStart', ({ roundNumber: num, audioToken, duration, record
   }
 
   vgmChat.setBackwards(!!backwards);
-  addFileTransfer(0, { recordTime, duration, seed, backwards });
+  vgmPlayer.start({ duration, recordTime, backwards: !!backwards });
   if (backwards && voteExtendBtn) {
     voteExtendBtn.disabled = true;
     voteExtendBtn.style.opacity = '0.5';
@@ -1220,6 +1211,7 @@ socketManager.on('roundEnd', ({ correctGame, correctSong, players }) => {
   currentCorrectGame = correctGame;
   currentCorrectSong = correctSong;
   vgmChat.setCorrectAnswer(correctGame, correctSong);
+  vgmPlayer.stop(`${correctGame} - ${correctSong}`);
 
   updatePlayerList(players, gamePlayerList);
 
@@ -1496,7 +1488,7 @@ socketManager.on('easterEgg', ({ type, message }) => {
 
 socketManager.on('newRecord', ({ player, time, previousPlayer, previousTime }) => {
   audioManager.play('supersonic', { volume: 0.8 });
-  vgmChat.setRecord(time);
+  vgmPlayer.setRecord(time);
 });
 
 socketManager.on('audioDurationUpdate', ({ duration }) => {
@@ -1513,7 +1505,7 @@ socketManager.on('roundExtended', ({ newDuration }) => {
   isExtended = true;
   roundDuration = newDuration;
   vgmTimer.setDuration(newDuration);
-  vgmChat.setDuration(newDuration);
+  vgmPlayer.setDuration(newDuration);
   vgmTimer.restoreVolume();
   if (voteExtendBtn) {
     voteExtendBtn.disabled = true;

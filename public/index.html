@@ -15,6 +15,7 @@
   <link rel="stylesheet" href="css/tierlist.css">
   <link rel="stylesheet" href="css/vgmadd.css">
   <link rel="stylesheet" href="css/mobile.css">
+  <link rel="stylesheet" href="css/wm9.css">
   <link rel="stylesheet" href="css/christmas.css">
   <script src="js/christmas.js"></script>
 </head>
@@ -374,6 +375,10 @@
           </div>
         </div>
 
+        <div id="wm9" class="wm9">
+        <div class="wm9-row wm9-top"><i class="wm9-tl"></i><i class="wm9-tm"></i><i class="wm9-tr"></i></div>
+        <div class="wm9-mid">
+        <i class="wm9-l"></i>
         <div class="game-main">
           <div class="game-left">
             <div class="msn-chat-header">
@@ -512,11 +517,6 @@
 
                 <div class="msn-toolbar-spacer"></div>
 
-                <div class="volume-control">
-                  <label>Vol:</label>
-                  <input id="volume-slider" type="range" min="0" max="100" value="100">
-                </div>
-
                 <div id="emoticon-popup" class="emoticon-popup" style="display: none;">
                   <div class="emoticon-grid">
                     <img src="emoticons/regular_smile.png" data-code=":)" title=":)" alt=":)">
@@ -564,6 +564,18 @@
               <span id="game-user-name" style="display:none;">Player</span>
             </div>
           </div>
+        </div>
+        <i class="wm9-r"></i>
+        </div>
+        <div class="wm9-row wm9-strip"><i class="wm9-sl"></i><i class="wm9-sm"></i><i class="wm9-sr"></i><span id="wm9-title" class="wm9-title"></span><span id="wm9-time" class="wm9-time"></span></div>
+        <div class="wm9-deck">
+          <i class="wm9-dl"></i><i class="wm9-dm"></i><i class="wm9-dr"></i>
+          <b class="wm9-back"></b><b class="wm9-forward"></b>
+          <div class="wm9-seek"><i class="wm9-seek-fill"></i><i class="wm9-seek-thumb"></i><div id="wm9-record" class="wm9-record" hidden><b>RÉCORD</b></div></div>
+          <b class="wm9-transports"></b><b class="wm9-pause"></b>
+          <div class="wm9-volume"><i class="wm9-volume-fill"></i><i class="wm9-volume-thumb"></i><input id="volume-slider" type="range" min="0" max="100" value="100" title="Volumen"></div>
+          <b class="wm9-minimize"></b><b class="wm9-return"></b>
+        </div>
         </div>
       </div>
 
