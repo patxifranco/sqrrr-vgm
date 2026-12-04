@@ -7,7 +7,7 @@ const volume = document.getElementById('volume-slider');
 
 const IDLE = 'SQRRR VGM';
 const TOP = 26, LEFT = 40, RIGHT = 7, FOOT = 78, DECK = 60;
-const BUTTON_TEXELS = 1.5;
+const BUTTON_TEXELS = 2;
 
 const PALETTE = {
   body: '#4b69bc',
@@ -77,7 +77,7 @@ function buttons(dw, playing) {
   const P = PALETTE;
   const pill = (x, flip) => `<g transform="translate(${x},1.5)"><rect y="2" width="34" height="12" rx="6" fill="${P.glint}"/><rect width="34" height="12" rx="6" fill="url(#face)" stroke="${P.shadow}" stroke-width="0.9"/><g fill="url(#glyph)" transform="${flip ? 'translate(34,0) scale(-1,1)' : ''}"><path d="M15.4,3 L15.4,9 L11.4,6 Z M21.4,3 L21.4,9 L17.4,6 Z"/></g><rect width="34" height="12" rx="6" fill="${P.disabled}" opacity="0.5"/></g>`;
   const off = (cx, r) => `<circle cx="${cx}" cy="34.5" r="${r - 0.4}" fill="${P.disabled}" opacity="0.5"/>`;
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${dw} ${DECK}" width="${dw * BUTTON_TEXELS}" height="${DECK * BUTTON_TEXELS}">
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${dw} ${DECK}" width="${dw * BUTTON_TEXELS}" height="${DECK * BUTTON_TEXELS}" shape-rendering="crispEdges">
 <defs>
 <linearGradient id="face" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${P.button[0]}"/><stop offset="0.52" stop-color="${P.button[1]}"/><stop offset="1" stop-color="${P.button[2]}"/></linearGradient>
 <linearGradient id="glyph" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${P.glyph[0]}"/><stop offset="0.5" stop-color="${P.glyph[1]}"/><stop offset="1" stop-color="${P.glyph[2]}"/></linearGradient>
