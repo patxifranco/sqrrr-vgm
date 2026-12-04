@@ -7,7 +7,7 @@ const volume = document.getElementById('volume-slider');
 
 const IDLE = 'SQRRR VGM';
 const TOP = 26, LEFT = 40, RIGHT = 7, FOOT = 78, DECK = 60;
-const BUTTON_TEXELS = 1;
+const BUTTON_TEXELS = 1.5;
 
 const PALETTE = {
   body: '#4b69bc',
@@ -81,8 +81,8 @@ function buttons(dw, playing) {
 <defs>
 <linearGradient id="face" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${P.button[0]}"/><stop offset="0.52" stop-color="${P.button[1]}"/><stop offset="1" stop-color="${P.button[2]}"/></linearGradient>
 <linearGradient id="glyph" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${P.glyph[0]}"/><stop offset="0.5" stop-color="${P.glyph[1]}"/><stop offset="1" stop-color="${P.glyph[2]}"/></linearGradient>
-<filter id="wm9-soft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="0.8"/></filter>
-<filter id="wm9-edge" x="-5%" y="-20%" width="110%" height="140%"><feGaussianBlur stdDeviation="0.55"/></filter>
+<filter id="wm9-soft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="0.3"/></filter>
+<filter id="wm9-edge" x="-5%" y="-20%" width="110%" height="140%"><feGaussianBlur stdDeviation="0.15"/></filter>
 </defs>
 ${pill(6.5, false)}${pill(dw - 42.5, true)}
 ${button(22.5, 34.5, 14.5)}${button(52.5, 34.5, 9.5)}${button(79.5, 34.5, 9.5)}${button(104.5, 34.5, 9.5)}${button(131.5, 34.5, 9.5)}

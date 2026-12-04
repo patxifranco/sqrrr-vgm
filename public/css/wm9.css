@@ -29,6 +29,7 @@
   bottom: 0;
   width: calc(100% - 12 * var(--s));
   height: calc(60 * var(--s));
+  image-rendering: pixelated;
 }
 
 .wm9.playing .wm9-ico-play,
