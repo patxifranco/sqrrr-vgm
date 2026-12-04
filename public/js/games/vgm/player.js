@@ -8,6 +8,7 @@ const volume = document.getElementById('volume-slider');
 const IDLE = 'SQRRR VGM';
 const TOP = 26, LEFT = 40, RIGHT = 7, FOOT = 78, DECK = 60;
 const BUTTON_TEXELS = 2;
+const BUTTON_SCALE = 0.86;
 
 const PALETTE = {
   body: '#c0d3ea',
@@ -80,7 +81,7 @@ function draw(w, h) {
 function buttons(dw, playing) {
   const P = PALETTE;
   const pill = (x, flip) => `<g transform="translate(${x},1.5)"><rect y="2" width="34" height="12" rx="6" fill="${P.glint}"/><rect width="34" height="12" rx="6" fill="url(#face)" stroke="${P.troughEdge}" stroke-width="0.9"/><g fill="url(#glyph)" transform="${flip ? 'translate(34,0) scale(-1,1)' : ''}"><path d="M15.4,3 L15.4,9 L11.4,6 Z M21.4,3 L21.4,9 L17.4,6 Z"/></g><rect width="34" height="12" rx="6" fill="${P.disabled}" opacity="0.4"/></g>`;
-  const off = (cx, r) => `<circle cx="${cx}" cy="34.5" r="${r - 0.4}" fill="${P.disabled}" opacity="0.4"/>`;
+  const unit = (cx, r, icon) => `<g transform="translate(${cx},34.5) scale(${BUTTON_SCALE}) translate(${-cx},-34.5)">${button(cx, 34.5, r)}<g fill="url(#glyph)">${icon}</g><circle cx="${cx}" cy="34.5" r="${r - 0.4}" fill="${P.disabled}" opacity="0.4"/></g>`;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${dw} ${DECK}" width="${dw * BUTTON_TEXELS}" height="${DECK * BUTTON_TEXELS}" shape-rendering="crispEdges">
 <defs>
 <linearGradient id="face" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${P.button[0]}"/><stop offset="0.52" stop-color="${P.button[1]}"/><stop offset="1" stop-color="${P.button[2]}"/></linearGradient>
@@ -89,15 +90,11 @@ function buttons(dw, playing) {
 <filter id="wm9-edge" x="-5%" y="-20%" width="110%" height="140%"><feGaussianBlur stdDeviation="0.15"/></filter>
 </defs>
 ${pill(6.5, false)}${pill(dw - 42.5, true)}
-${button(22.5, 34.5, 14.5)}${button(52.5, 34.5, 9.5)}${button(79.5, 34.5, 9.5)}${button(104.5, 34.5, 9.5)}${button(131.5, 34.5, 9.5)}
-<g fill="url(#glyph)">
-${playing ? '<path d="M18.2,29 h3.4 v11 h-3.4 Z M23.6,29 h3.4 v11 h-3.4 Z"/>' : '<path d="M19,28.6 L19,40.4 L29.2,34.5 Z"/>'}
-<rect x="49.5" y="31.5" width="6" height="6"/>
-<path d="M75,30.4 h1.7 v8.2 h-1.7 Z M83.4,30.4 L83.4,38.6 L77.2,34.5 Z"/>
-<path d="M107.3,30.4 h1.7 v8.2 h-1.7 Z M100.6,30.4 L100.6,38.6 L106.8,34.5 Z"/>
-<path d="M126.6,32.6 h2.4 l3.2,-2.9 v9.6 l-3.2,-2.9 h-2.4 Z M134,31 h2 v1.2 h-2 Z M134,33.9 h2.6 v1.2 h-2.6 Z M134,36.8 h2 v1.2 h-2 Z"/>
-</g>
-${off(22.5, 14.5)}${off(52.5, 9.5)}${off(79.5, 9.5)}${off(104.5, 9.5)}${off(131.5, 9.5)}
+${unit(22.5, 14.5, playing ? '<path d="M18.2,29 h3.4 v11 h-3.4 Z M23.6,29 h3.4 v11 h-3.4 Z"/>' : '<path d="M19,28.6 L19,40.4 L29.2,34.5 Z"/>')}
+${unit(52.5, 9.5, '<rect x="49.5" y="31.5" width="6" height="6"/>')}
+${unit(79.5, 9.5, '<path d="M75,30.4 h1.7 v8.2 h-1.7 Z M83.4,30.4 L83.4,38.6 L77.2,34.5 Z"/>')}
+${unit(104.5, 9.5, '<path d="M107.3,30.4 h1.7 v8.2 h-1.7 Z M100.6,30.4 L100.6,38.6 L106.8,34.5 Z"/>')}
+${unit(131.5, 9.5, '<path d="M126.6,32.6 h2.4 l3.2,-2.9 v9.6 l-3.2,-2.9 h-2.4 Z M134,31 h2 v1.2 h-2 Z M134,33.9 h2.6 v1.2 h-2.6 Z M134,36.8 h2 v1.2 h-2 Z"/>')}
 </svg>`;
 }
 

@@ -152,10 +152,12 @@
 
 .wm9-seek-fill {
   left: 0;
-  top: calc(2 * var(--s));
-  height: calc(9 * var(--s));
+  top: calc(3.5 * var(--s));
+  height: calc(6 * var(--s));
   width: calc(var(--p) * var(--run) + 12 * var(--s));
-  background: linear-gradient(180deg, #c3f5c1 0%, #a8daa6 20%, #94c692 34%, #94c793 80%, #85ba84 100%);
+  border-radius: calc(3 * var(--s));
+  background: linear-gradient(180deg, #7adc7b 0%, #51be55 50%, #4fbe51 100%);
+  box-shadow: 0 0 0 1px rgba(30, 90, 45, 0.45);
 }
 
 .wm9-seek-thumb {
