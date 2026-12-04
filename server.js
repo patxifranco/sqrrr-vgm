@@ -486,7 +486,19 @@ try {
   console.log(`Loaded ${addedSongs.length} songs added by players`);
 } catch (err) {}
 const saveSongs = () => fs.writeFileSync(addedSongsPath, JSON.stringify(addedSongs, null, 2));
-require('./server/mccovers').start(addedSongs, saveSongs);
+const addSong = (entry) => {
+  songs.push(entry);
+  addedSongs.push(entry);
+  saveSongs();
+};
+const removeSong = (entry) => {
+  for (const list of [songs, addedSongs]) {
+    const i = list.indexOf(entry);
+    if (i >= 0) list.splice(i, 1);
+  }
+  saveSongs();
+};
+require('./server/mccovers').start({ songs, addSong, removeSong });
 
 const lobbies = {};
 const loggedInUsers = {};
@@ -554,7 +566,7 @@ function generateRoomCode() {
   return code;
 }
 
-function getRandomSong(recentSongs = [], only = () => true) {
+function getRandomSong(recentSongs = [], only = song => !song.minecraft) {
   const pool = songs.filter(only);
   if (pool.length === 0) return null;
 
@@ -699,18 +711,8 @@ io.on('connection', (socket) => {
     getUser: (username) => users[username],
     songs,
     addedSongs,
-    addSong: (entry) => {
-      songs.push(entry);
-      addedSongs.push(entry);
-      saveSongs();
-    },
-    removeSong: (entry) => {
-      for (const list of [songs, addedSongs]) {
-        const i = list.indexOf(entry);
-        if (i >= 0) list.splice(i, 1);
-      }
-      saveSongs();
-    },
+    addSong,
+    removeSong,
     saveSongs,
     generateAudioToken,
     lastRevealedId: () => ((lobbies.VGM || {}).lastSong || {}).id,

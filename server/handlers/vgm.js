@@ -377,7 +377,7 @@ function queueNext(roomCode, context, from, wait = 0) {
   const lobby = lobbies[roomCode];
   if (!lobby || !lobby.autoPlayActive || lobby.paused) return;
   let kind = Math.random() < SPECIAL_CHANCE ? SPECIAL_ROUNDS[Math.floor(Math.random() * SPECIAL_ROUNDS.length)] : null;
-  let song = kind === 'minecraft' ? getRandomSong(lobby.recentSongs, s => s.mc) : null;
+  let song = kind === 'minecraft' ? getRandomSong(lobby.recentSongs, s => s.minecraft) : null;
   if (!song) {
     if (kind === 'minecraft') kind = null;
     song = getRandomSong(lobby.recentSongs);
@@ -390,7 +390,7 @@ function queueNext(roomCode, context, from, wait = 0) {
   const ready = kind === 'backwards' ? reverseClip(song.file, 20) : Promise.resolve(null);
   ready.then(reversed => setTimeout(() => {
     if (!live()) return;
-    lobby.upNext = { song, reversed, speaker: kind === 'speaker', minecraft: kind === 'minecraft' };
+    lobby.upNext = { song, reversed, speaker: kind === 'speaker' };
     _io.to(roomCode).emit('roundIntro', { kind, duration: ROUND_INTRO });
     setTimeout(load, ROUND_INTRO);
   }, wait), load);
@@ -427,8 +427,8 @@ function startAutoPlayCountdown(roomCode, context) {
   if (record) {
     lines.push(`El récord${lobby.backwards ? ' al revés' : ''} es de ${nameHtml(record.player)} con <b>${record.time.toFixed(2)}</b> segundos`);
   }
-  if (lobby.minecraft && cur.mc) {
-    lines.push(`Cover de Minecraft: <a href="https://youtu.be/${cur.mc.id}" target="_blank" rel="noopener">${escapeHtml(cur.mc.title)}</a> <button class="mc-wrong">No es esta canción</button>`);
+  if (cur.minecraft) {
+    lines.push(`Cover de Minecraft: <a href="https://youtu.be/${cur.src}" target="_blank" rel="noopener">${escapeHtml(cur.mcTitle)}</a> <button class="mc-wrong">Quitar este cover</button>`);
   }
   if (cur.addedBy) {
     lines.push(`Canción añadida por <b style="color:${COLORS[cur.addedBy] || '#000'}">${cur.addedBy}</b>`);
@@ -480,7 +480,7 @@ function startNextRound(roomCode, context) {
     return;
   }
 
-  beginRound(roomCode, context, song, next.reversed, next.speaker, next.minecraft);
+  beginRound(roomCode, context, song, next.reversed, next.speaker);
 }
 
 function speakerAnswer(lobby) {
@@ -496,7 +496,7 @@ function speakerAnswer(lobby) {
   return `<span class="follow">${rows.join('')}</span><div class="speaker-ask">¿Qué juego era?</div><div class="hint-frame">${boxes}</div>`;
 }
 
-function beginRound(roomCode, context, song, reversed, speaker, minecraft) {
+function beginRound(roomCode, context, song, reversed, speaker) {
   const { lobbies, records, generateAudioToken, saveSongs } = context;
   const lobby = lobbies[roomCode];
 
@@ -530,8 +530,8 @@ function beginRound(roomCode, context, song, reversed, speaker, minecraft) {
   lobby.speaker = speaker ? { seed: Math.floor(Math.random() * 0x7fffffff), listen: SPEAKER_LISTEN } : null;
   lobby.follower = null;
   lobby.sonicCount = 0;
-  lobby.minecraft = !!(minecraft && song.mc);
-  lobby.currentAudioToken = generateAudioToken(reversed || (lobby.minecraft ? song.mc.file : song.file));
+  lobby.minecraft = !!song.minecraft;
+  lobby.currentAudioToken = generateAudioToken(reversed || song.file);
   lobby.roundStartTime = Date.now();
   lobby.roundActive = true;
   lobby.roundNumber++;
@@ -583,8 +583,7 @@ function setupHandlers(io, socket, context) {
     clearChatHistoryForRoom,
     removeFromChatHistory,
     getRandomSong,
-    generateAudioToken,
-    saveSongs
+    generateAudioToken
   } = context;
 
   socket.on('vgmCoverWrong', () => {
@@ -592,9 +591,10 @@ function setupHandlers(io, socket, context) {
     const lobby = lobbies[room];
     const player = lobby && lobby.players[socket.id];
     const song = lobby && lobby.lastSong;
-    if (!player || !song || !song.mc) return;
-    covers.drop(song, saveSongs);
-    io.to(room).emit('sqrrrMessage', { message: `${nameHtml(player.name)} ha quitado el cover de Minecraft de esta canción`, isBold: true });
+    if (!player || !song || !song.minecraft) return;
+    lobby.lastSong = null;
+    covers.drop(song);
+    io.to(room).emit('sqrrrMessage', { message: `${nameHtml(player.name)} ha quitado este cover de Minecraft`, isBold: true });
   });
 
   socket.on('vgmCursor', (pos) => {

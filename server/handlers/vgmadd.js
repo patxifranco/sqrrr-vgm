@@ -66,10 +66,10 @@ function deriveSongs(names, game) {
   });
 }
 
-function ffmpegClip(url, start, out) {
+function ffmpegClip(url, start, out, lead = '') {
   return new Promise((resolve, reject) => {
-    const args = ['-y', '-loglevel', 'error', '-ss', String(start), '-t', String(CLIP), '-i', url, '-vn',
-      '-af', `afade=t=out:st=${CLIP - FADE}:d=${FADE}`, '-ar', '44100', '-ac', '2', '-c:a', 'aac', '-b:a', '80k', '-movflags', '+faststart', out];
+    const args = ['-y', '-loglevel', 'error', '-ss', String(start), '-i', url, '-vn', '-t', String(CLIP),
+      '-af', `${lead}afade=t=out:st=${CLIP - FADE}:d=${FADE}`, '-ar', '44100', '-ac', '2', '-c:a', 'aac', '-b:a', '80k', '-movflags', '+faststart', out];
     const p = spawn(FFMPEG, args);
     let err = '';
     p.stderr.on('data', d => { err += d; });
@@ -119,7 +119,7 @@ const queued = job => { const run = chain.then(job, job); chain = run.catch(() =
 function setupHandlers(io, socket, { getLoggedInUsername, getUser, songs, addedSongs, addSong, removeSong, saveSongs, generateAudioToken, lastRevealedId, VGM_ROOM }) {
   const fail = (message, e) => { if (e) warn('VGMADD', message, e.message); socket.emit('vaError', { message }); };
   const isAdmin = username => !!(getUser(username) || {}).isAdmin;
-  const isAdded = (src, game, song) => songs.some(s => (s.src && s.src === src) || (norm(s.game) === norm(game) && norm(s.song) === norm(song)));
+  const isAdded = (src, game, song) => songs.some(s => !s.minecraft && ((s.src && s.src === src) || (norm(s.game) === norm(game) && norm(s.song) === norm(song))));
   const canEdit = (entry, username) => entry.addedBy === username || isAdmin(username) || entry.id === lastRevealedId();
   const stateOf = id => {
     const s = sessions.get(id);
@@ -210,7 +210,7 @@ function setupHandlers(io, socket, { getLoggedInUsername, getUser, songs, addedS
     if (!entry || !canEdit(entry, username)) return;
     const gameName = clean(game), songName = clean(song);
     if (!gameName || !songName) return fail('Pon el juego y el nombre de la canción');
-    if (songs.some(s => s !== entry && norm(s.game) === norm(gameName) && norm(s.song) === norm(songName))) return fail('Esa canción ya está en el VGM');
+    if (songs.some(s => s !== entry && !s.minecraft === !entry.minecraft && norm(s.game) === norm(gameName) && norm(s.song) === norm(songName))) return fail('Esa canción ya está en el VGM');
     if (date !== undefined) {
       const when = parseDate(date);
       if (when === null) return fail('Fecha no válida. Pon 2015, 09/2015 o 15/09/2015');
@@ -252,7 +252,6 @@ function setupHandlers(io, socket, { getLoggedInUsername, getUser, songs, addedS
     removeSong(entry);
     fs.unlink(path.join(AUDIO_DIR, entry.file), () => {});
     fs.unlink(path.join(AUDIO_DIR, reversedName(entry.file)), () => {});
-    if (entry.mc) fs.unlink(path.join(AUDIO_DIR, entry.mc.file), () => {});
     log('VGMADD', `${username} removed "${entry.song}" (${entry.game}) added by ${entry.addedBy}`);
     sendMine();
   });
