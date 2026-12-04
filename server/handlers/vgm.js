@@ -203,8 +203,8 @@ function createLobby(roomCode) {
 const { COLORS, DEFAULT_COLOR, ytFirstVideo } = require('./tierlist');
 const discord = require('../discord');
 const { coverThumb, reverseClip } = require('./vgmadd');
-const SPECIAL_CHANCE = 0.2;
-const SPECIAL_ROUNDS = ['backwards', 'speaker'];
+const SPECIAL_CHANCE = 1;
+const SPECIAL_ROUNDS = ['speaker'];
 const SPEAKER_LISTEN = 15000;
 const SPEAKER_ANSWER = 12000;
 const ROUND_INTRO = 4000;
