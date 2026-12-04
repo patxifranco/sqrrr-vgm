@@ -1,15 +1,14 @@
 const STAGE_W = 1920, STAGE_H = 1080;
 const MARGIN = 90;
 const RATE = 60, SUBSTEPS = 4, SECONDS = 70;
-const SPEED_MIN = 1300, SPEED_MAX = 4600;
+const SPEED_MIN = 900, SPEED_MAX = 3300;
 const TURN_MIN = 0.12, TURN_MAX = 0.6;
 const STALL_CHANCE = 0.14;
-const STEER = 32;
+const STEER = 28;
 const HOLD = 0.35;
-const NEAR = 110;
+const HEAR = 320;
 const REACH = 160;
 const REPORT = 250;
-const FLOOR = 0.04;
 const PAN_WIDTH = 520;
 const WET = 0.35;
 const SMOOTH = 0.04;
@@ -121,7 +120,7 @@ function tick() {
   const p = at(path, (now - origin) / 1000);
   box.style.transform = `translate(${p.x}px, ${p.y}px)`;
   const distance = Math.hypot(p.x - mouse.x, p.y - mouse.y);
-  const volume = Math.max(FLOOR, 1 / (1 + (distance / NEAR) ** 2));
+  const volume = Math.max(0, 1 - distance / HEAR) ** 2;
   mix(volume, WET * Math.sqrt(volume), Math.max(-1, Math.min(1, (p.x - mouse.x) / PAN_WIDTH)));
   followed += Math.min(100, now - seen) / (1 + (distance / REACH) ** 2);
   seen = now;
