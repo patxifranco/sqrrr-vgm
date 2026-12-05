@@ -3,7 +3,7 @@ const DECK_W = 480, DECK_H = 340;
 const START_X = 1070, START_Y = 170;
 const CENTER_X = 175, CENTER_Y = 170;
 const DEAD = 18;
-const DEAF_CUT = 200, DEAF_STAGES = 2;
+const DEAF = false, DEAF_CUT = 200, DEAF_STAGES = 2;
 const GRIP = 0.05;
 const COAST = 1.4;
 const TOP = 3;
@@ -57,7 +57,7 @@ async function load(url, round) {
   const channels = Array.from({ length: buffer.numberOfChannels }, (_, channel) => buffer.getChannelData(channel).slice());
   node = new AudioWorkletNode(ctx, 'scratch', { numberOfInputs: 0, outputChannelCount: [2] });
   node.port.postMessage({ channels }, channels.map(channel => channel.buffer));
-  node.connect(mine ? deaf[0] : gain);
+  node.connect(DEAF && mine ? deaf[0] : gain);
   length = buffer.duration;
 }
 
