@@ -522,28 +522,24 @@ function whichGame(lobby) {
 
 function newPuzzle() {
   const cut = Array.from({ length: PUZZLE_PIECES }, (_, i) => [Math.random(), i]).sort((a, b) => a[0] - b[0]).map(pair => pair[1]);
-  return { cut, slots: cut.map(() => null), scatter: cut.map(() => [Math.random(), Math.random(), Math.random()]), piece: PUZZLE_PIECE, time: PUZZLE_TIME, done: false, answerAt: null };
+  return { cut, scatter: cut.map(() => [Math.random(), Math.random(), Math.random()]), piece: PUZZLE_PIECE, time: PUZZLE_TIME, done: false, answerAt: null, solved: new Set() };
 }
 
-const puzzleSolved = board => board.slots.every((id, k) => board.cut[id] === k);
+const puzzleView = (board, elapsed) => ({ cut: board.cut, scatter: board.scatter, piece: board.piece, time: board.time, elapsed });
+
+function puzzleEveryone(roomCode, context) {
+  const lobby = context.lobbies[roomCode];
+  const board = lobby && lobby.puzzle;
+  const players = board ? Object.values(lobby.players) : [];
+  if (players.length && players.every(player => board.solved.has(player.username))) closePuzzle(roomCode, context, board);
+}
 
 function closePuzzle(roomCode, context, board) {
   const { lobbies } = context;
   const lobby = lobbies[roomCode];
   if (!lobby || !lobby.roundActive || lobby.puzzle !== board || board.done) return;
   board.done = true;
-  const solved = puzzleSolved(board);
-  const spare = board.cut.map((_, id) => id).filter(id => !board.slots.includes(id));
-  board.slots = board.slots.map(id => id ?? spare.shift());
-  if (solved) {
-    Object.values(lobby.players).forEach(player => {
-      player.roundPoints += PUZZLE_POINTS;
-      player.score += PUZZLE_POINTS;
-    });
-    _io.to(roomCode).emit('sqrrrMessage', { message: `Puzzle resuelto. +${PUZZLE_POINTS} puntos para todos`, isBold: true });
-    _io.to(roomCode).emit('playerList', getPlayerList(lobbies, roomCode));
-  }
-  _io.to(roomCode).emit('puzzleDone', { slots: board.slots, solved });
+  _io.to(roomCode).emit('puzzleDone');
   lobby.roundDuration = Date.now() - lobby.roundStartTime + PUZZLE_HOLD + PUZZLE_ANSWER;
   clearTimeout(lobby.roundTimeout);
   lobby.roundTimeout = setTimeout(() => {
@@ -610,7 +606,7 @@ function beginRound(roomCode, context, song, reversed, speaker, dj, puzzle) {
     backwards: lobby.backwards,
     speaker: lobby.speaker && { ...lobby.speaker, elapsed: 0 },
     scratch: lobby.scratch,
-    puzzle: lobby.puzzle && { ...lobby.puzzle, elapsed: 0 },
+    puzzle: lobby.puzzle && puzzleView(lobby.puzzle, 0),
     serverTime: Date.now(),
     roundStartTime: lobby.roundStartTime
   });
@@ -706,29 +702,20 @@ function setupHandlers(io, socket, context) {
     socket.to(room).volatile.emit('vgmScratch', { x: +deck.x || 0, y: +deck.y || 0, pos: +deck.pos || 0, rate: +deck.rate || 0 });
   });
 
-  socket.on('puzzleDrag', (hold) => {
-    const room = getCurrentRoom();
-    const lobby = lobbies[room];
-    if (!lobby || !lobby.roundActive || !lobby.puzzle || lobby.puzzle.done || !hold || !lobby.players[socket.id]) return;
-    socket.to(room).volatile.emit('puzzleDrag', { piece: hold.piece | 0, x: +hold.x || 0, y: +hold.y || 0 });
-  });
-
-  socket.on('puzzleDrop', (move) => {
+  socket.on('puzzleTry', (slots) => {
     const room = getCurrentRoom();
     const lobby = lobbies[room];
     const board = lobby && lobby.roundActive && lobby.puzzle;
-    if (!board || board.done || !move || !lobby.players[socket.id]) return;
-    const { piece, slot } = move;
-    if (!Number.isInteger(piece) || piece < 0 || piece >= PUZZLE_PIECES) return;
-    const from = board.slots.indexOf(piece);
-    if (from >= 0) board.slots[from] = null;
-    if (Number.isInteger(slot) && slot >= 0 && slot < PUZZLE_PIECES) {
-      const other = board.slots[slot];
-      board.slots[slot] = piece;
-      if (other !== null && from >= 0) board.slots[from] = other;
-    }
-    io.to(room).emit('puzzleSlots', { slots: board.slots, piece });
-    if (puzzleSolved(board)) closePuzzle(room, context, board);
+    const player = board && lobby.players[socket.id];
+    if (!player || board.done || !Array.isArray(slots) || !board.cut.every((_, k) => board.cut[slots[k]] === k)) return;
+    socket.emit('puzzleSolved');
+    if (board.solved.has(player.username)) return;
+    board.solved.add(player.username);
+    player.roundPoints += PUZZLE_POINTS;
+    player.score += PUZZLE_POINTS;
+    io.to(room).emit('sqrrrMessage', { message: `${nameHtml(player.name)} ha resuelto el puzzle. +${PUZZLE_POINTS}`, isBold: true });
+    io.to(room).emit('playerList', getPlayerList(lobbies, room));
+    puzzleEveryone(room, context);
   });
 
   socket.on('vgmSnow', (data) => {
@@ -821,7 +808,7 @@ function setupHandlers(io, socket, context) {
       backwards: lobby.roundActive && !!lobby.backwards,
       speaker: lobby.roundActive && lobby.speaker ? { ...lobby.speaker, elapsed: Date.now() - lobby.roundStartTime } : null,
       scratch: lobby.roundActive && lobby.scratch || null,
-      puzzle: lobby.roundActive && lobby.puzzle ? { ...lobby.puzzle, elapsed: Date.now() - lobby.roundStartTime } : null,
+      puzzle: lobby.roundActive && lobby.puzzle && !lobby.puzzle.done ? puzzleView(lobby.puzzle, Date.now() - lobby.roundStartTime) : null,
       coverThumb: lobby.roundActive ? lobby.coverThumb || null : null,
       serverTime: Date.now()
     });
@@ -1401,6 +1388,7 @@ function setupHandlers(io, socket, context) {
             message: `${player.name} left the lobby.`
           });
           delete lobby.players[socket.id];
+          puzzleEveryone(currentRoom, context);
           io.to(currentRoom).emit('playerList', getPlayerList(lobbies, currentRoom));
           if (currentRoom === VGM_ROOM) io.emit('vgmPresence', presence());
         }
@@ -1452,6 +1440,7 @@ function setupHandlers(io, socket, context) {
             message: `${player.name} ha salido.`
           });
           delete lobby.players[socket.id];
+          puzzleEveryone(currentRoom, context);
           socket.leave(currentRoom);
           io.to(currentRoom).emit('playerList', getPlayerList(lobbies, currentRoom));
           if (currentRoom === VGM_ROOM) io.emit('vgmPresence', presence());

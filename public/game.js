@@ -1106,9 +1106,8 @@ vgmSpeaker.report = score => socketManager.emit('vgmSpeakerScore', score);
 vgmScratch.send = deck => socketManager.emit('vgmScratch', deck);
 socketManager.on('vgmScratch', deck => vgmScratch.follow(deck));
 vgmPuzzle.send = (name, data) => socketManager.emit(name, data);
-socketManager.on('puzzleDrag', hold => vgmPuzzle.drag(hold));
-socketManager.on('puzzleSlots', state => vgmPuzzle.place(state));
-socketManager.on('puzzleDone', state => vgmPuzzle.done(state));
+socketManager.on('puzzleSolved', () => vgmPuzzle.solved());
+socketManager.on('puzzleDone', () => vgmPuzzle.done());
 socketManager.on('puzzleResult', ({ html, duration }) => {
   roundDuration = duration;
   vgmTimer.setDuration(duration);

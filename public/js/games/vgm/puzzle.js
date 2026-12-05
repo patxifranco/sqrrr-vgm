@@ -6,8 +6,6 @@ const TRAY_PAD = 12;
 const TILT = 7;
 const SLOT_X = 127, SLOT_Y = 377, SLOT_STEP = 140;
 const DROP_Y = 335;
-const SEND = 50;
-const REMOTE = 300;
 const SHRINK = 500;
 const WAVE_FILL = 0.44;
 const STRIP_W = 110, STRIP_H = 64;
@@ -32,8 +30,6 @@ let run = null;
 let rest = null;
 let tail = [];
 let held = null;
-let remote = {};
-let sent = 0;
 let frame = 0;
 
 function wire() {
@@ -155,7 +151,7 @@ function grab(e, id) {
   e.preventDefault();
   point(e);
   const at = spot(id);
-  held = { id, dx: mouse.x - at.x, dy: mouse.y - at.y };
+  if (!board.solved) held = { id, dx: mouse.x - at.x, dy: mouse.y - at.y };
   run = null;
   rest = null;
   play(id);
@@ -166,11 +162,14 @@ function drop() {
   const { id } = held;
   const to = over();
   const from = board.slots.indexOf(id);
-  if (!board.done && to !== (from < 0 ? null : from)) {
-    remote[id] = { x: mouse.x - held.dx, y: mouse.y - held.dy, at: performance.now() };
-    vgmPuzzle.send('puzzleDrop', { piece: id, slot: to });
-  }
   held = null;
+  if (from >= 0) board.slots[from] = null;
+  if (to !== null) {
+    const other = board.slots[to];
+    board.slots[to] = id;
+    if (other !== null && from >= 0) board.slots[from] = other;
+  }
+  if (!board.slots.includes(null)) vgmPuzzle.send('puzzleTry', board.slots);
 }
 
 window.addEventListener('pointermove', (e) => {
@@ -184,22 +183,15 @@ window.addEventListener('blur', drop);
 
 function tick() {
   if (!board) return;
-  const now = performance.now();
   engine.gain.gain.value = player.volume;
   if (box) {
-    if (held && now - sent > SEND) {
-      sent = now;
-      vgmPuzzle.send('puzzleDrag', { piece: held.id, x: mouse.x - held.dx, y: mouse.y - held.dy });
-    }
     const aim = held ? over() : null;
     slots.forEach((slot, k) => slot.classList.toggle('over', k === aim));
     pieces.forEach((piece, id) => {
       const mine = !!held && held.id === id;
-      const far = !mine && remote[id] && now - remote[id].at < REMOTE ? remote[id] : null;
-      const at = mine ? { x: mouse.x - held.dx, y: mouse.y - held.dy, r: 0 } : far ? { x: far.x, y: far.y, r: 0 } : spot(id);
+      const at = mine ? { x: mouse.x - held.dx, y: mouse.y - held.dy, r: 0 } : spot(id);
       piece.style.transform = `translate(${at.x}px, ${at.y}px) rotate(${at.r}deg)`;
       piece.classList.toggle('held', mine);
-      piece.classList.toggle('up', mine || !!far);
       piece.classList.toggle('on', sounding === id);
       if (sounding === id) piece.lastChild.style.transform = `translateX(${clamp((engine.ctx.currentTime - started) / span, 0, 1) * PIECE_W}px)`;
     });
@@ -241,10 +233,10 @@ export const vgmPuzzle = {
   send: null,
   start(round, url, audio) {
     this.stop();
-    if (!round || round.done) return;
+    if (!round) return;
     wire();
     player = audio;
-    board = round;
+    board = { ...round, slots: round.cut.map(() => null), solved: false, done: false };
     box = document.createElement('div');
     box.className = 'vgm-puzzle';
     box.style.left = `${BOX_X}px`;
@@ -261,30 +253,28 @@ export const vgmPuzzle = {
     pieces.forEach((piece, id) => piece.addEventListener('pointerdown', e => grab(e, id)));
     button.addEventListener('click', toggle);
     stage.appendChild(box);
-    load(url, round).catch(() => {});
+    load(url, board).catch(() => {});
     tick();
   },
-  drag(hold) {
-    if (board && !board.done && hold) remote[hold.piece] = { x: hold.x, y: hold.y, at: performance.now() };
+  solved() {
+    if (!board || !box) return;
+    board.solved = true;
+    held = null;
+    box.classList.add('solved');
+    box.querySelector('.puzzle-tip').textContent = 'Resuelto. Esperando a los demás';
   },
-  place(state) {
+  done() {
     if (!board) return;
-    board.slots = state.slots;
-    delete remote[state.piece];
-  },
-  done(state) {
-    if (!board) return;
-    board.slots = state.slots;
+    const spare = pieces.map((_, id) => id).filter(id => !board.slots.includes(id));
+    board.slots = board.slots.map(id => id ?? spare.shift());
     board.done = true;
     held = null;
-    remote = {};
     run = null;
     rest = null;
     hush();
     if (!box) return;
     box.classList.add('done');
-    box.classList.toggle('solved', state.solved);
-    box.querySelector('.puzzle-tip').textContent = state.solved ? 'Resuelto' : 'Se acabó el tiempo';
+    box.querySelector('.puzzle-tip').textContent = board.solved ? 'Resuelto' : 'Se acabó el tiempo';
   },
   result() {
     if (!board) return null;
@@ -309,7 +299,6 @@ export const vgmPuzzle = {
     board = null;
     sound = null;
     held = null;
-    remote = {};
     run = null;
     rest = null;
   }

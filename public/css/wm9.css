@@ -833,11 +833,8 @@
   transition: transform 0.14s ease-out;
 }
 
-.puzzle-piece.up {
-  z-index: 3;
-}
-
 .puzzle-piece.held {
+  z-index: 3;
   transition: none;
   box-shadow: 0 0 0 2px #ffffff, 0 0 0 3px #55627f, 0 14px 14px 2px rgba(0, 0, 0, 0.55);
 }
