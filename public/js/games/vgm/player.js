@@ -124,6 +124,7 @@ function lowRes(dw) {
 
 let duration = 0;
 let recordTime = null;
+let endless = false;
 
 const two = n => String(n).padStart(2, '0');
 const stamp = ms => `${two(Math.floor(ms / 60000))}:${two(Math.floor(ms / 1000) % 60)}`;
@@ -154,9 +155,10 @@ showVolume();
 title.textContent = IDLE;
 
 export const vgmPlayer = {
-  start({ duration: length, recordTime: best = null, backwards = false }) {
+  start({ duration: length, recordTime: best = null, backwards = false, open = false }) {
     duration = length;
     recordTime = best;
+    endless = open;
     root.classList.add('playing');
     root.classList.toggle('reversed', backwards);
     title.textContent = '???.mp3';
@@ -166,7 +168,7 @@ export const vgmPlayer = {
   progress(percent) {
     const done = Math.min(1, Math.max(0, percent / 100));
     root.style.setProperty('--p', done);
-    if (root.classList.contains('playing')) clock.textContent = `${stamp(done * duration)} / ${stamp(duration)}`;
+    if (root.classList.contains('playing')) clock.textContent = endless ? stamp(done * duration) : `${stamp(done * duration)} / ${stamp(duration)}`;
   },
   setRecord(time) {
     recordTime = time;
