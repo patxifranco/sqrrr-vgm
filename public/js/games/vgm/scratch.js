@@ -3,7 +3,7 @@ const DECK_W = 480, DECK_H = 340;
 const START_X = 1070, START_Y = 170;
 const CENTER_X = 175, CENTER_Y = 170;
 const DEAD = 18;
-const DEAF_CUT = 150, DEAF_STAGES = 4;
+const DEAF_CUT = 200, DEAF_STAGES = 2;
 const GRIP = 0.05;
 const COAST = 1.4;
 const TOP = 3;
