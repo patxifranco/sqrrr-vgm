@@ -928,6 +928,10 @@
   overflow: hidden;
 }
 
+.puzzle-who {
+  font-size: 15px;
+}
+
 .puzzle-strip canvas {
   display: block;
   height: 64px;

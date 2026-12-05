@@ -5,7 +5,7 @@ const DECK_W = 480, DECK_H = 440;
 const START_X = 1070, START_Y = 170;
 const CENTER_X = 175, CENTER_Y = 170;
 const DEAD = 18;
-const DEAF_CUT = 190, DEAF_STAGES = 2;
+const DEAF_CUT = 300, DEAF_STAGES = 2;
 const SEND = 50;
 const ARM_SWEEP = 24;
 const UNKNOWN_LENGTH = 60;

@@ -1120,18 +1120,18 @@ socketManager.on('vgmScratch', deck => vgmScratch.follow(deck));
 vgmPuzzle.send = (name, data) => socketManager.emit(name, data);
 socketManager.on('puzzleDrag', hold => vgmPuzzle.drag(hold));
 socketManager.on('puzzleMove', state => vgmPuzzle.move(state));
-socketManager.on('puzzleWave', state => vgmPuzzle.wave(state));
 socketManager.on('puzzleSolved', state => vgmPuzzle.solved(state));
 socketManager.on('puzzleDone', () => vgmPuzzle.done());
 socketManager.on('puzzleResult', ({ html, duration }) => {
   roundDuration = duration;
   vgmTimer.setDuration(duration);
   vgmPlayer.setDuration(duration);
-  const strip = vgmPuzzle.result();
-  if (!html) return;
-  const div = sqrrrSays(html);
-  if (strip) div.querySelector('.msg-body').insertBefore(strip, div.querySelector('.speaker-ask'));
-  vgmChat.append(div);
+  const show = (i, strip) => {
+    const div = sqrrrSays(html[i]);
+    if (strip) div.querySelector('.puzzle-turn').insertBefore(strip, div.querySelector('.speaker-ask'));
+    vgmChat.append(div);
+  };
+  if (!vgmPuzzle.result(show)) html.forEach((turn, i) => show(i));
 });
 const roundPops = { backwards: document.getElementById('backwards-pop'), speaker: document.getElementById('speaker-pop'), minecraft: document.getElementById('minecraft-pop'), scratch: document.getElementById('scratch-pop'), puzzle: document.getElementById('puzzle-pop') };
 let roundPopTimer = null;

@@ -9,7 +9,7 @@ const CRUISE_GIVE = 0.5;
 const CRUISE_EASE = 0.2;
 const PACE_LAPS = 2;
 const PACE_MIN = 0.75 * TURN, PACE_MAX = 1.6 * TURN;
-const PACE_GIVE = 1;
+const PACE_GIVE = 0.75;
 
 const toward = (dt, time) => 1 - Math.exp(-dt / time);
 
