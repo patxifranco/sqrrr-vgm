@@ -1,7 +1,7 @@
 import { steer, fresh, TURN } from './steady.js';
 
 const STAGE_W = 1920, STAGE_H = 1080;
-const DECK_W = 480, DECK_H = 340;
+const DECK_W = 480, DECK_H = 440;
 const START_X = 1070, START_Y = 170;
 const CENTER_X = 175, CENTER_Y = 170;
 const DEAD = 18;
@@ -9,6 +9,10 @@ const DEAF_CUT = 190, DEAF_STAGES = 2;
 const SEND = 50;
 const ARM_SWEEP = 24;
 const UNKNOWN_LENGTH = 60;
+const WAVE_SPAN = 4;
+const WAVE_W = 768, WAVE_H = 140, WAVE_SHOWN = 384;
+const WAVE_FILL = 0.46;
+const WAVE_GRID = 8;
 
 const stage = document.getElementById('vgm-stage');
 const input = document.getElementById('guess-input');
@@ -22,6 +26,8 @@ let parts = null;
 let mine = false;
 let player = null;
 let length = UNKNOWN_LENGTH;
+let peaks = null;
+let page = -1;
 let held = false;
 let moving = null;
 let pull = 0;
@@ -59,6 +65,41 @@ async function load(url, round) {
   node.port.postMessage({ channels }, channels.map(channel => channel.buffer));
   node.connect(mine ? deaf[0] : gain);
   length = buffer.duration;
+  peaks = measure(buffer.getChannelData(0), buffer.sampleRate);
+  page = -1;
+}
+
+function measure(data, rate) {
+  const per = rate * WAVE_SPAN / WAVE_W;
+  const out = new Float32Array(Math.ceil(data.length / per) * 2);
+  let loud = 0.01;
+  for (let i = 0; i < out.length / 2; i++) {
+    let low = 0, high = 0;
+    for (let k = Math.floor(i * per), end = Math.min(data.length, Math.floor((i + 1) * per)); k < end; k++) {
+      if (data[k] < low) low = data[k];
+      else if (data[k] > high) high = data[k];
+    }
+    out[i * 2] = low;
+    out[i * 2 + 1] = high;
+    loud = Math.max(loud, -low, high);
+  }
+  return out.map(value => value / loud);
+}
+
+function draw() {
+  const pen = parts.wave.getContext('2d');
+  pen.clearRect(0, 0, WAVE_W, WAVE_H);
+  pen.fillStyle = 'rgba(195, 224, 242, 0.16)';
+  for (let i = 1; i < WAVE_GRID; i++) pen.fillRect(i * WAVE_W / WAVE_GRID - 1, 0, 2, WAVE_H);
+  pen.fillRect(0, WAVE_H / 2 - 1, WAVE_W, 2);
+  if (!peaks) return;
+  pen.fillStyle = '#bcd8ff';
+  for (let x = 0; x < WAVE_W; x++) {
+    const i = (page * WAVE_W + x) * 2;
+    if (i >= peaks.length) break;
+    const top = (0.5 - peaks[i + 1] * WAVE_FILL) * WAVE_H;
+    pen.fillRect(x, top, 1, Math.max(2, (peaks[i + 1] - peaks[i]) * WAVE_FILL * WAVE_H));
+  }
 }
 
 function post() {
@@ -91,6 +132,12 @@ function tick() {
   box.style.transform = `translate(${deck.x}px, ${deck.y}px)`;
   parts.vinyl.style.transform = `rotate(${mine ? turned : deck.pos * TURN}deg)`;
   parts.arm.style.transform = `rotate(${ARM_SWEEP * deck.pos / length}deg)`;
+  const shown = Math.floor(deck.pos / WAVE_SPAN);
+  if (shown !== page) {
+    page = shown;
+    draw();
+  }
+  parts.mark.style.transform = `translateX(${(deck.pos / WAVE_SPAN - page) * WAVE_SHOWN}px)`;
   frame = requestAnimationFrame(tick);
 }
 
@@ -153,12 +200,15 @@ export const vgmScratch = {
     spin = fresh();
     turned = 0;
     length = UNKNOWN_LENGTH;
+    peaks = null;
+    page = -1;
     seen = performance.now();
     box = document.createElement('div');
     box.className = mine ? 'vgm-deck mine' : 'vgm-deck';
     box.innerHTML = '<img class="deck-body" src="wmp/deck.svg" alt="" draggable="false"><img class="deck-vinyl" src="wmp/vinyl.svg" alt="" draggable="false"><i class="deck-sheen"></i>'
-      + '<img class="deck-arm" src="wmp/tonearm.svg" alt="" draggable="false"><b class="deck-name"></b>';
-    parts = { vinyl: box.querySelector('.deck-vinyl'), arm: box.querySelector('.deck-arm') };
+      + '<img class="deck-arm" src="wmp/tonearm.svg" alt="" draggable="false"><b class="deck-name"></b>'
+      + `<canvas class="deck-wave" width="${WAVE_W}" height="${WAVE_H}"></canvas><i class="deck-mark"></i>`;
+    parts = { vinyl: box.querySelector('.deck-vinyl'), arm: box.querySelector('.deck-arm'), wave: box.querySelector('.deck-wave'), mark: box.querySelector('.deck-mark') };
     box.querySelector('.deck-name').textContent = `DJ ${round.dj}`;
     box.addEventListener('pointerdown', grab);
     stage.appendChild(box);

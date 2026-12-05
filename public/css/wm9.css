@@ -499,7 +499,7 @@
   left: 0;
   top: 0;
   width: 480px;
-  height: 340px;
+  height: 440px;
   pointer-events: none;
   user-select: none;
   will-change: transform;
@@ -522,6 +522,7 @@
 
 .vgm-deck img,
 .vgm-deck i,
+.deck-wave,
 .deck-name {
   position: absolute;
 }
@@ -533,6 +534,31 @@
   width: 480px;
   height: 340px;
   pointer-events: none;
+}
+
+.deck-body {
+  height: 440px;
+}
+
+.deck-wave,
+.deck-mark {
+  left: 48px;
+  top: 350px;
+  height: 70px;
+  pointer-events: none;
+}
+
+.deck-wave {
+  width: 384px;
+  border-radius: 4px;
+}
+
+.deck-mark {
+  width: 2px;
+  margin-left: -1px;
+  background: #5dff4f;
+  box-shadow: 0 0 5px 1px rgba(93, 255, 79, 0.8);
+  will-change: transform;
 }
 
 .deck-body {
