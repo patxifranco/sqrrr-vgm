@@ -467,6 +467,14 @@
   animation: speaker-in 0.25s cubic-bezier(0.2, 1.5, 0.4, 1) both, speaker-thump 0.46s ease-out 0.25s infinite;
 }
 
+#vgm-cursors .tl-cursor {
+  transition: opacity 0.2s;
+}
+
+#vgm-stage:has(> .vgm-speaker:not(.out)) #vgm-cursors .tl-cursor:not(.me) {
+  opacity: 0.3;
+}
+
 .vgm-speaker.out img {
   animation: speaker-out 0.2s ease-in both;
 }
