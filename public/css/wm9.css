@@ -831,7 +831,7 @@
 }
 
 .puzzle-slot {
-  width: 132px;
+  width: 100px;
   height: 96px;
   box-sizing: border-box;
   border: 2px dashed rgba(195, 224, 242, 0.35);
@@ -851,7 +851,7 @@
   left: 0;
   top: 0;
   z-index: 1;
-  width: 132px;
+  width: 100px;
   height: 96px;
   border-radius: 6px;
   background: linear-gradient(180deg, #17225a, #33479a);
