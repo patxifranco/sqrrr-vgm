@@ -206,11 +206,17 @@ const discord = require('../discord');
 const { coverThumb, reverseClip } = require('./vgmadd');
 const covers = require('../mccovers');
 const SPECIAL_CHANCE = 0.2;
-const SPECIAL_ROUNDS = ['backwards', 'speaker', 'minecraft', 'scratch'];
+const SPECIAL_ROUNDS = ['backwards', 'speaker', 'minecraft', 'scratch', 'puzzle'];
 const SPEAKER_LISTEN = 15000;
 const SPEAKER_ANSWER = 12000;
 const SCRATCH_TIME = 30000;
 const SCRATCH_POINTS = [[10000, 3], [20000, 2], [Infinity, 1]];
+const PUZZLE_PIECES = 6;
+const PUZZLE_PIECE = 2.5;
+const PUZZLE_TIME = 60000;
+const PUZZLE_HOLD = 2000;
+const PUZZLE_ANSWER = 20000;
+const PUZZLE_POINTS = 3;
 const ROUND_INTRO = 4000;
 const CLOCK_GRACE = 500;
 const CLOCK_GRACE_SPEED = 0.2;
@@ -404,7 +410,7 @@ function queueNext(roomCode, context, from, wait = 0) {
   const ready = kind === 'backwards' ? reverseClip(song.file, 20) : Promise.resolve(null);
   ready.then(reversed => setTimeout(() => {
     if (!live()) return;
-    lobby.upNext = { song, reversed, speaker: kind === 'speaker', dj: dj && dj.username };
+    lobby.upNext = { song, reversed, speaker: kind === 'speaker', dj: dj && dj.username, puzzle: kind === 'puzzle' };
     _io.to(roomCode).emit('roundIntro', { kind, duration: ROUND_INTRO, dj: dj && dj.username });
     setTimeout(load, ROUND_INTRO);
   }, wait), load);
@@ -494,7 +500,7 @@ function startNextRound(roomCode, context) {
     return;
   }
 
-  beginRound(roomCode, context, song, next.reversed, next.speaker, next.dj);
+  beginRound(roomCode, context, song, next.reversed, next.speaker, next.dj, next.puzzle);
 }
 
 function speakerAnswer(lobby) {
@@ -506,11 +512,51 @@ function speakerAnswer(lobby) {
     const percent = Math.round((p.followed || 0) * 100);
     return `<span class="follow-row${p === best ? ' best' : ''}">${nameHtml(p.name)}<span class="follow-track"><span class="follow-fill" style="width:${percent}%;background-color:${COLORS[p.username] || DEFAULT_COLOR}"></span></span><b>${percent}%</b><span class="follow-win">${p === best ? '+1' : ''}</span></span>`;
   });
-  const boxes = lobby.currentSong.game.trim().split(/\s+/).map(word => '<span class="hint-cell"></span>'.repeat([...word].length)).join('<i class="hint-gap"></i>');
-  return `<span class="follow">${rows.join('')}</span><div class="speaker-ask">¿Qué juego era?</div><div class="hint-frame">${boxes}</div>`;
+  return `<span class="follow">${rows.join('')}</span>${whichGame(lobby)}`;
 }
 
-function beginRound(roomCode, context, song, reversed, speaker, dj) {
+function whichGame(lobby) {
+  const boxes = lobby.currentSong.game.trim().split(/\s+/).map(word => '<span class="hint-cell"></span>'.repeat([...word].length)).join('<i class="hint-gap"></i>');
+  return `<div class="speaker-ask">¿Qué juego era?</div><div class="hint-frame">${boxes}</div>`;
+}
+
+function newPuzzle() {
+  const cut = Array.from({ length: PUZZLE_PIECES }, (_, i) => [Math.random(), i]).sort((a, b) => a[0] - b[0]).map(pair => pair[1]);
+  return { cut, slots: cut.map(() => null), scatter: cut.map(() => [Math.random(), Math.random(), Math.random()]), piece: PUZZLE_PIECE, time: PUZZLE_TIME, done: false, answerAt: null };
+}
+
+const puzzleSolved = board => board.slots.every((id, k) => board.cut[id] === k);
+
+function closePuzzle(roomCode, context, board) {
+  const { lobbies } = context;
+  const lobby = lobbies[roomCode];
+  if (!lobby || !lobby.roundActive || lobby.puzzle !== board || board.done) return;
+  board.done = true;
+  const solved = puzzleSolved(board);
+  const spare = board.cut.map((_, id) => id).filter(id => !board.slots.includes(id));
+  board.slots = board.slots.map(id => id ?? spare.shift());
+  if (solved) {
+    Object.values(lobby.players).forEach(player => {
+      player.roundPoints += PUZZLE_POINTS;
+      player.score += PUZZLE_POINTS;
+    });
+    _io.to(roomCode).emit('sqrrrMessage', { message: `Puzzle resuelto. +${PUZZLE_POINTS} puntos para todos`, isBold: true });
+    _io.to(roomCode).emit('playerList', getPlayerList(lobbies, roomCode));
+  }
+  _io.to(roomCode).emit('puzzleDone', { slots: board.slots, solved });
+  lobby.roundDuration = Date.now() - lobby.roundStartTime + PUZZLE_HOLD + PUZZLE_ANSWER;
+  clearTimeout(lobby.roundTimeout);
+  lobby.roundTimeout = setTimeout(() => {
+    if (lobby.roundActive) endRound(roomCode, context);
+  }, PUZZLE_HOLD + PUZZLE_ANSWER);
+  setTimeout(() => {
+    if (lobbies[roomCode] !== lobby || !lobby.roundActive || lobby.puzzle !== board) return;
+    board.answerAt = Date.now();
+    _io.to(roomCode).emit('puzzleResult', { html: whichGame(lobby), duration: lobby.roundDuration });
+  }, PUZZLE_HOLD);
+}
+
+function beginRound(roomCode, context, song, reversed, speaker, dj, puzzle) {
   const { lobbies, records, generateAudioToken, saveSongs } = context;
   const lobby = lobbies[roomCode];
 
@@ -536,7 +582,8 @@ function beginRound(roomCode, context, song, reversed, speaker, dj) {
 
   lobby.scratch = dj && Object.values(lobby.players).some(p => p.username === dj) ? { dj } : null;
   if (lobby.scratch) lobby.lastDj = dj;
-  lobby.roundDuration = speaker ? SPEAKER_LISTEN + SPEAKER_ANSWER : lobby.scratch ? SCRATCH_TIME : 20000;
+  lobby.puzzle = puzzle ? newPuzzle() : null;
+  lobby.roundDuration = speaker ? SPEAKER_LISTEN + SPEAKER_ANSWER : lobby.scratch ? SCRATCH_TIME : lobby.puzzle ? PUZZLE_TIME + PUZZLE_HOLD + PUZZLE_ANSWER : 20000;
   lobby.audioDuration = null;
   lobby.extendVotes = new Set();
   lobby.isExtended = false;
@@ -563,6 +610,7 @@ function beginRound(roomCode, context, song, reversed, speaker, dj) {
     backwards: lobby.backwards,
     speaker: lobby.speaker && { ...lobby.speaker, elapsed: 0 },
     scratch: lobby.scratch,
+    puzzle: lobby.puzzle && { ...lobby.puzzle, elapsed: 0 },
     serverTime: Date.now(),
     roundStartTime: lobby.roundStartTime
   });
@@ -579,6 +627,9 @@ function beginRound(roomCode, context, song, reversed, speaker, dj) {
     _io.to(roomCode).emit('speakerAnswer', { html: speakerAnswer(lobby) });
     _io.to(roomCode).emit('playerList', getPlayerList(lobbies, roomCode));
   }, SPEAKER_LISTEN);
+
+  const board = lobby.puzzle;
+  if (board) setTimeout(() => closePuzzle(roomCode, context, board), PUZZLE_TIME);
 }
 
 function setupHandlers(io, socket, context) {
@@ -653,6 +704,31 @@ function setupHandlers(io, socket, context) {
     const lobby = lobbies[room];
     if (!lobby || !lobby.roundActive || !lobby.scratch || !deck || lobby.scratch.dj !== getLoggedInUsername()) return;
     socket.to(room).volatile.emit('vgmScratch', { x: +deck.x || 0, y: +deck.y || 0, pos: +deck.pos || 0, rate: +deck.rate || 0 });
+  });
+
+  socket.on('puzzleDrag', (hold) => {
+    const room = getCurrentRoom();
+    const lobby = lobbies[room];
+    if (!lobby || !lobby.roundActive || !lobby.puzzle || lobby.puzzle.done || !hold || !lobby.players[socket.id]) return;
+    socket.to(room).volatile.emit('puzzleDrag', { piece: hold.piece | 0, x: +hold.x || 0, y: +hold.y || 0 });
+  });
+
+  socket.on('puzzleDrop', (move) => {
+    const room = getCurrentRoom();
+    const lobby = lobbies[room];
+    const board = lobby && lobby.roundActive && lobby.puzzle;
+    if (!board || board.done || !move || !lobby.players[socket.id]) return;
+    const { piece, slot } = move;
+    if (!Number.isInteger(piece) || piece < 0 || piece >= PUZZLE_PIECES) return;
+    const from = board.slots.indexOf(piece);
+    if (from >= 0) board.slots[from] = null;
+    if (Number.isInteger(slot) && slot >= 0 && slot < PUZZLE_PIECES) {
+      const other = board.slots[slot];
+      board.slots[slot] = piece;
+      if (other !== null && from >= 0) board.slots[from] = other;
+    }
+    io.to(room).emit('puzzleSlots', { slots: board.slots, piece });
+    if (puzzleSolved(board)) closePuzzle(room, context, board);
   });
 
   socket.on('vgmSnow', (data) => {
@@ -745,6 +821,7 @@ function setupHandlers(io, socket, context) {
       backwards: lobby.roundActive && !!lobby.backwards,
       speaker: lobby.roundActive && lobby.speaker ? { ...lobby.speaker, elapsed: Date.now() - lobby.roundStartTime } : null,
       scratch: lobby.roundActive && lobby.scratch || null,
+      puzzle: lobby.roundActive && lobby.puzzle ? { ...lobby.puzzle, elapsed: Date.now() - lobby.roundStartTime } : null,
       coverThumb: lobby.roundActive ? lobby.coverThumb || null : null,
       serverTime: Date.now()
     });
@@ -898,19 +975,22 @@ function setupHandlers(io, socket, context) {
     if (!player) return;
 
     const song = lobby.currentSong;
-    const listening = lobby.speaker ? SPEAKER_LISTEN : 0;
-    if (Date.now() - lobby.roundStartTime < listening) return;
+    const building = !!lobby.puzzle && !lobby.puzzle.answerAt;
+    if (building && matchesSong(guess, song)) return socket.emit('gameChatMessage', chatPayload(player, guess));
+    const listening = lobby.speaker ? SPEAKER_LISTEN : lobby.puzzle ? (lobby.puzzle.answerAt || 0) - lobby.roundStartTime : 0;
+    if (!building && Date.now() - lobby.roundStartTime < listening) return;
     if (lobby.scratch && lobby.scratch.dj === player.username) return;
     const timeSinceStart = roundClock(Date.now() - lobby.roundStartTime - listening);
-    const isUltraSonico = !lobby.speaker && !lobby.scratch && timeSinceStart <= 2000;
-    const isSuperSonico = !lobby.speaker && !lobby.scratch && timeSinceStart <= 4000 && !isUltraSonico;
+    const isUltraSonico = !lobby.speaker && !lobby.scratch && !lobby.puzzle && timeSinceStart <= 2000;
+    const isSuperSonico = !lobby.speaker && !lobby.scratch && !lobby.puzzle && timeSinceStart <= 4000 && !isUltraSonico;
 
-    if (!player.guessedGame) {
+    if (!player.guessedGame && !building) {
       if (matchesSong(guess, song)) {
         player.guessedGame = true;
         player.guessTime = timeSinceStart / 1000;
-        player.roundPoints = lobby.scratch ? SCRATCH_POINTS.find(([limit]) => timeSinceStart <= limit)[1] : lobby.backwards ? 2 : 1;
-        player.score += player.roundPoints;
+        const won = lobby.scratch ? SCRATCH_POINTS.find(([limit]) => timeSinceStart <= limit)[1] : lobby.backwards ? 2 : 1;
+        player.roundPoints = (player.roundPoints || 0) + won;
+        player.score += won;
         const spinner = lobby.scratch && Object.values(lobby.players).find(p => p.username === lobby.scratch.dj);
         if (spinner && !spinner.roundPoints) {
           spinner.roundPoints = player.roundPoints;
@@ -938,7 +1018,7 @@ function setupHandlers(io, socket, context) {
         const songKey = recordKey(song, lobby.backwards);
         const recordName = lobby.backwards ? 'récord al revés' : 'récord';
         const currentRecord = records[songKey];
-        const isNewRecord = !lobby.speaker && !lobby.minecraft && !lobby.scratch && (!currentRecord || player.guessTime < currentRecord.time);
+        const isNewRecord = !lobby.speaker && !lobby.minecraft && !lobby.scratch && !lobby.puzzle && (!currentRecord || player.guessTime < currentRecord.time);
 
         if (isNewRecord) {
           const previousRecord = currentRecord ? { ...currentRecord } : null;
@@ -1113,7 +1193,7 @@ function setupHandlers(io, socket, context) {
     const lobby = lobbies[currentRoom];
     const player = lobby.players[socket.id];
 
-    if (!player || !lobby.roundActive || lobby.isExtended || lobby.backwards || lobby.speaker || lobby.scratch) return;
+    if (!player || !lobby.roundActive || lobby.isExtended || lobby.backwards || lobby.speaker || lobby.scratch || lobby.puzzle) return;
 
     const elapsed = Date.now() - lobby.roundStartTime;
     if (elapsed >= 22000) return;

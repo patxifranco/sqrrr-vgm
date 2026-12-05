@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 132">
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#17225a"/>
+      <stop offset="1" stop-color="#33479a"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f6f8fd"/>
+      <stop offset="0.5" stop-color="#9aa6c4"/>
+      <stop offset="1" stop-color="#5d6a8c"/>
+    </linearGradient>
+    <g id="piece">
+      <rect x="-40" y="-30" width="80" height="60" rx="7" fill="url(#rim)" stroke="#55627f" stroke-width="1.5"/>
+      <rect x="-35" y="-25" width="70" height="50" rx="4" fill="url(#tile)"/>
+    </g>
+  </defs>
+  <g transform="translate(48,58) rotate(-9)">
+    <use href="#piece"/>
+    <path d="M-30,0 v-4 M-24,0 v-9 M-18,0 v-15 M-12,0 v-11 M-6,0 v-18 M0,0 v-13 M6,0 v-7 M12,0 v-12 M18,0 v-16 M24,0 v-8 M30,0 v-3 M-30,0 v4 M-24,0 v9 M-18,0 v15 M-12,0 v11 M-6,0 v18 M0,0 v13 M6,0 v7 M12,0 v12 M18,0 v16 M24,0 v8 M30,0 v3" stroke="#bcd8ff" stroke-width="3.5" stroke-linecap="round"/>
+  </g>
+  <g transform="translate(152,50) rotate(8)">
+    <use href="#piece"/>
+    <path d="M-30,0 v-14 M-24,0 v-8 M-18,0 v-4 M-12,0 v-10 M-6,0 v-17 M0,0 v-9 M6,0 v-15 M12,0 v-19 M18,0 v-10 M24,0 v-5 M30,0 v-11 M-30,0 v14 M-24,0 v8 M-18,0 v4 M-12,0 v10 M-6,0 v17 M0,0 v9 M6,0 v15 M12,0 v19 M18,0 v10 M24,0 v5 M30,0 v11" stroke="#bcd8ff" stroke-width="3.5" stroke-linecap="round"/>
+  </g>
+  <g transform="translate(100,88) rotate(-2)">
+    <use href="#piece"/>
+    <path d="M-30,0 v-6 M-24,0 v-13 M-18,0 v-18 M-12,0 v-7 M-6,0 v-11 M0,0 v-16 M6,0 v-12 M12,0 v-5 M18,0 v-9 M24,0 v-15 M30,0 v-6 M-30,0 v6 M-24,0 v13 M-18,0 v18 M-12,0 v7 M-6,0 v11 M0,0 v16 M6,0 v12 M12,0 v5 M18,0 v9 M24,0 v15 M30,0 v6" stroke="#bcd8ff" stroke-width="3.5" stroke-linecap="round"/>
+  </g>
+</svg>
