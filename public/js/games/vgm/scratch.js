@@ -8,7 +8,7 @@ const DEAD = 18;
 const DEAF = false, DEAF_CUT = 200, DEAF_STAGES = 2;
 const SEND = 50;
 const SAMPLE = 100, SAMPLES = 400;
-const TURN = 200;
+const TURN = 280;
 const ARM_SWEEP = 24;
 const UNKNOWN_LENGTH = 60;
 
