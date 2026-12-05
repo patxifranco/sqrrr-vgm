@@ -626,6 +626,13 @@ function setupHandlers(io, socket, context) {
     socket.to(room).volatile.emit('vgmScratch', { x: +deck.x || 0, y: +deck.y || 0, pos: +deck.pos || 0, rate: +deck.rate || 0 });
   });
 
+  socket.on('vgmScratchLog', (samples) => {
+    const lobby = lobbies[getCurrentRoom()];
+    const username = getLoggedInUsername();
+    if (!lobby || !username || lobby.lastDj !== username || !Array.isArray(samples)) return;
+    console.log('[SCRATCH]', username, JSON.stringify(samples.slice(0, 400).map(v => v === null ? null : Math.round(+v) || 0)));
+  });
+
   socket.on('vgmSnow', (data) => {
     const room = getCurrentRoom();
     const username = getLoggedInUsername();

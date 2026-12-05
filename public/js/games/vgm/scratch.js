@@ -1,13 +1,13 @@
+import { steer } from './steady.js';
+
 const STAGE_W = 1920, STAGE_H = 1080;
 const DECK_W = 480, DECK_H = 340;
 const START_X = 1070, START_Y = 170;
 const CENTER_X = 175, CENTER_Y = 170;
 const DEAD = 18;
 const DEAF = false, DEAF_CUT = 200, DEAF_STAGES = 2;
-const GRIP = 0.05;
-const COAST = 1.4;
-const TOP = 3;
 const SEND = 50;
+const SAMPLE = 100, SAMPLES = 400;
 const TURN = 200;
 const ARM_SWEEP = 24;
 const UNKNOWN_LENGTH = 60;
@@ -17,6 +17,7 @@ const input = document.getElementById('guess-input');
 const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
 const mouse = { x: 0, y: 0 };
 const deck = { x: START_X, y: START_Y, pos: 0, rate: 0 };
+const spin = { hand: 0, time: 0, steady: 0, rate: 0 };
 let engine = null;
 let node = null;
 let box = null;
@@ -28,6 +29,9 @@ let held = false;
 let moving = null;
 let pull = 0;
 let angle = null;
+let turned = 0;
+let samples = [];
+let sampled = 0;
 let seen = 0;
 let sent = 0;
 let frame = 0;
@@ -71,10 +75,13 @@ function tick() {
   const dt = clamp((now - seen) / 1000, 0.001, 0.1);
   seen = now;
   if (mine) {
-    if (held) deck.rate += (pull / dt / TURN - deck.rate) * (1 - Math.exp(-dt / GRIP));
-    else deck.rate *= Math.exp(-dt / COAST);
-    deck.rate = clamp(deck.rate, -TOP, TOP);
+    deck.rate = steer(spin, pull / dt / TURN, held, dt);
+    turned += spin.hand * TURN * dt;
     pull = 0;
+    if (now - sampled > SAMPLE && samples.length < SAMPLES) {
+      sampled = now;
+      samples.push(held ? Math.round(spin.hand * 100) : null);
+    }
   }
   deck.pos += deck.rate * dt;
   if (deck.pos < 0 || deck.pos > length) {
@@ -90,7 +97,7 @@ function tick() {
   }
   if (engine) engine.gain.gain.value = player.volume;
   box.style.transform = `translate(${deck.x}px, ${deck.y}px)`;
-  parts.vinyl.style.transform = `rotate(${deck.pos * TURN}deg)`;
+  parts.vinyl.style.transform = `rotate(${mine ? turned : deck.pos * TURN}deg)`;
   parts.arm.style.transform = `rotate(${ARM_SWEEP * deck.pos / length}deg)`;
   frame = requestAnimationFrame(tick);
 }
@@ -145,12 +152,16 @@ function grab(e) {
 
 export const vgmScratch = {
   send: null,
+  log: null,
   start(round, url, audio, me) {
     this.stop();
     if (!round) return;
     player = audio;
     mine = round.dj === me;
     Object.assign(deck, { x: START_X, y: START_Y, pos: 0, rate: 0 });
+    Object.assign(spin, { hand: 0, time: 0, steady: 0, rate: 0 });
+    turned = 0;
+    samples = [];
     length = UNKNOWN_LENGTH;
     seen = performance.now();
     box = document.createElement('div');
@@ -179,6 +190,7 @@ export const vgmScratch = {
     const gone = box;
     box = null;
     if (mine) input.disabled = false;
+    if (mine && vgmScratch.log) vgmScratch.log(samples);
     gone.classList.add('out');
     setTimeout(() => gone.remove(), 220);
   }
