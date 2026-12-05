@@ -211,7 +211,6 @@ const SPEAKER_LISTEN = 15000;
 const SPEAKER_ANSWER = 12000;
 const SCRATCH_TIME = 30000;
 const SCRATCH_POINTS = [[10000, 3], [20000, 2], [Infinity, 1]];
-const DJ_DEAF = false;
 const ROUND_INTRO = 4000;
 const CLOCK_GRACE = 500;
 const CLOCK_GRACE_SPEED = 0.2;
@@ -526,7 +525,7 @@ function beginRound(roomCode, context, song, reversed, speaker, dj) {
     player.roundPoints = 0;
   });
 
-  lobby.scratch = dj && Object.values(lobby.players).some(p => p.username === dj) ? { dj, deaf: DJ_DEAF } : null;
+  lobby.scratch = dj && Object.values(lobby.players).some(p => p.username === dj) ? { dj } : null;
   if (lobby.scratch) lobby.lastDj = dj;
   lobby.roundDuration = speaker ? SPEAKER_LISTEN + SPEAKER_ANSWER : lobby.scratch ? SCRATCH_TIME : 20000;
   lobby.audioDuration = null;

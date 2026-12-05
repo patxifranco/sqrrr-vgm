@@ -1106,7 +1106,7 @@ let roundPopTimer = null;
 socketManager.on('roundIntro', ({ kind, duration = 4000, dj }) => {
   const pop = roundPops[kind];
   if (!pop) return;
-  if (dj) pop.querySelector('span').textContent = currentUser && dj === currentUser.username ? 'Eres el DJ. Arrastra el vinilo hacia arriba' : `Pincha ${dj}. Adivina el juego`;
+  if (dj) pop.querySelector('span').textContent = currentUser && dj === currentUser.username ? 'Eres el DJ. Gira el vinilo con el ratón' : `Pincha ${dj}. Adivina el juego`;
   clearTimeout(roundPopTimer);
   for (const el of Object.values(roundPops)) el.hidden = true;
   pop.style.setProperty('--t', `${duration}ms`);
