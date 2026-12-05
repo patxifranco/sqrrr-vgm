@@ -374,11 +374,16 @@ function runCountdown(roomCode, context, from) {
   tick(from);
 }
 
+function minigameTally(lobby, due = false) {
+  const votes = [...(lobby.minigameVotes || [])].filter(id => lobby.players[id]).length;
+  return { votes, needed: Math.floor(Object.keys(lobby.players).length / 2) + 1, due };
+}
+
 function queueNext(roomCode, context, from, wait = 0) {
   const { lobbies, getRandomSong } = context;
   const lobby = lobbies[roomCode];
   if (!lobby || !lobby.autoPlayActive || lobby.paused) return;
-  let kind = Math.random() < SPECIAL_CHANCE ? SPECIAL_ROUNDS[Math.floor(Math.random() * SPECIAL_ROUNDS.length)] : null;
+  let kind = lobby.minigameDue || Math.random() < SPECIAL_CHANCE ? SPECIAL_ROUNDS[Math.floor(Math.random() * SPECIAL_ROUNDS.length)] : null;
   let song = kind === 'minecraft' ? getRandomSong(lobby.recentSongs, s => s.minecraft) : null;
   if (!song) {
     if (kind === 'minecraft') kind = null;
@@ -389,6 +394,10 @@ function queueNext(roomCode, context, from, wait = 0) {
   if (kind === 'scratch' && !dj) kind = null;
   lobby.upNext = song ? { song, reversed: null } : null;
   if (!song || !kind) return runCountdown(roomCode, context, from);
+  if (lobby.minigameDue) {
+    lobby.minigameDue = false;
+    _io.to(roomCode).emit('minigameVotes', minigameTally(lobby));
+  }
   const token = lobby.countdownToken = (lobby.countdownToken || 0) + 1;
   const live = () => lobbies[roomCode] === lobby && lobby.countdownToken === token;
   const load = () => { if (live()) runCountdown(roomCode, context, from); };
@@ -619,6 +628,26 @@ function setupHandlers(io, socket, context) {
     if (player && lobby.roundActive && lobby.speaker) player.followed = Math.min(1, Math.max(0, +value || 0));
   });
 
+  socket.on('voteMinigame', () => {
+    const room = getCurrentRoom();
+    const lobby = lobbies[room];
+    const player = lobby && lobby.players[socket.id];
+    if (!player || !lobby.autoPlayActive || lobby.minigameDue) return;
+    lobby.minigameVotes = lobby.minigameVotes || new Set();
+    if (lobby.minigameVotes.has(socket.id)) return;
+    lobby.minigameVotes.add(socket.id);
+    const tally = minigameTally(lobby);
+    if (tally.votes < tally.needed) {
+      io.to(room).emit('sqrrrMessage', { message: `${nameHtml(player.name)} ha votado minijuego. Votos: ${tally.votes}/${tally.needed}`, isBold: true });
+      io.to(room).emit('minigameVotes', tally);
+      return;
+    }
+    lobby.minigameDue = true;
+    lobby.minigameVotes = new Set();
+    io.to(room).emit('sqrrrMessage', { message: 'Minijuego votado. Sale en la siguiente ronda', isBold: true });
+    io.to(room).emit('minigameVotes', minigameTally(lobby, true));
+  });
+
   socket.on('vgmScratch', (deck) => {
     const room = getCurrentRoom();
     const lobby = lobbies[room];
@@ -721,6 +750,7 @@ function setupHandlers(io, socket, context) {
     });
 
     io.to(VGM_ROOM).emit('playerList', getPlayerList(lobbies, VGM_ROOM));
+    io.to(VGM_ROOM).emit('minigameVotes', minigameTally(lobby, !!lobby.minigameDue));
     io.emit('vgmPresence', presence());
     io.to(VGM_ROOM).emit('chatMessage', { system: true, message: `${playerName} se ha unido!` });
 

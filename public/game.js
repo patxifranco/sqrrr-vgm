@@ -1116,6 +1116,11 @@ socketManager.on('roundIntro', ({ kind, duration = 4000, dj }) => {
   roundPopTimer = setTimeout(() => { pop.hidden = true; }, duration);
 });
 
+document.getElementById('minigame-btn').addEventListener('click', () => socketManager.emit('voteMinigame'));
+socketManager.on('minigameVotes', ({ votes, needed, due }) => {
+  document.getElementById('minigame-votes').textContent = due ? '\u2713' : `${votes}/${needed}`;
+});
+
 socketManager.on('speakerAnswer', ({ html }) => {
   vgmSpeaker.hush();
   const div = document.createElement('div');
