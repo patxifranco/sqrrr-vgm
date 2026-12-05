@@ -3,6 +3,7 @@ import { vgmChat, mangle } from './js/games/vgm/chat.js';
 import { vgmTimer } from './js/games/vgm/timer.js';
 import { vgmPlayer } from './js/games/vgm/player.js';
 import { vgmSpeaker } from './js/games/vgm/speaker.js';
+import { vgmScratch } from './js/games/vgm/scratch.js';
 import { windowControls } from './js/games/vgm/window-controls.js';
 import { createHands } from './js/hands.js';
 import { leaderboardUI } from './js/ui/leaderboard.js';
@@ -58,6 +59,7 @@ audioManager.preload('close', 'close.mp3');
 audioManager.preload('backwards', 'al_reves.mp3');
 audioManager.preload('speaker', 'speaker_game.mp3');
 audioManager.preload('minecraft', 'minecraft_game.mp3');
+audioManager.preload('scratch', 'al_reves.mp3');
 for (const step of [1, 2, 3, 4, 5, 6, 'all']) audioManager.preload(`supersonic${step}`, `supersonic_${step}.mp3`);
 audioManager.preload('empezar', christmas ? 'christmas/start.mp3' : 'empezar.mp3');
 
@@ -331,6 +333,7 @@ function showScreen(screenName) {
       audioPlayer.src = '';
     }
     vgmSpeaker.stop();
+    vgmScratch.stop();
     log.info('Left VGM game, cleaned up timers, socket listeners, and document listeners');
   }
 
@@ -1025,7 +1028,7 @@ socketManager.on('lobbyJoined', ({ roomCode, playerName }) => {
   showScreen('lobby');
 });
 
-socketManager.on('vgmJoined', ({ roomCode, playerName, roundActive: isRoundActive, autoPlayActive: isAutoPlayActive, roundNumber: currentRoundNum, currentAudioToken, roundStartTime: serverRoundStartTime, roundDuration: serverRoundDuration, recordTime, backwards, speaker }) => {
+socketManager.on('vgmJoined', ({ roomCode, playerName, roundActive: isRoundActive, autoPlayActive: isAutoPlayActive, roundNumber: currentRoundNum, currentAudioToken, roundStartTime: serverRoundStartTime, roundDuration: serverRoundDuration, recordTime, backwards, speaker, scratch }) => {
   currentRoom = roomCode;
   gameRoomCode.textContent = 'VGM';
   lastPlayerCount = 0;
@@ -1050,14 +1053,15 @@ socketManager.on('vgmJoined', ({ roomCode, playerName, roundActive: isRoundActiv
     if (remaining > 0) {
       vgmChat.setBackwards(!!backwards);
       vgmPlayer.start({ duration: serverRoundDuration, recordTime, backwards: !!backwards });
-      if ((backwards || speaker) && voteExtendBtn) {
+      if ((backwards || speaker || scratch) && voteExtendBtn) {
         voteExtendBtn.disabled = true;
         voteExtendBtn.style.opacity = '0.5';
       }
-      audioPlayer.src = `/audio-stream/${currentAudioToken}`;
+      audioPlayer.src = scratch ? '' : `/audio-stream/${currentAudioToken}`;
       audioPlayer.currentTime = elapsed / 1000;
       audioPlayer.play().catch(() => {});
       vgmSpeaker.start(speaker, audioPlayer);
+      vgmScratch.start(scratch, `/audio-stream/${currentAudioToken}`, audioPlayer, currentUser && currentUser.username);
 
       roundStartTime = serverRoundStartTime;
       roundDuration = serverRoundDuration;
@@ -1095,11 +1099,14 @@ socketManager.on('chatMessage', ({ system, message }) => {
 });
 
 vgmSpeaker.report = score => socketManager.emit('vgmSpeakerScore', score);
-const roundPops = { backwards: document.getElementById('backwards-pop'), speaker: document.getElementById('speaker-pop'), minecraft: document.getElementById('minecraft-pop') };
+vgmScratch.send = deck => socketManager.emit('vgmScratch', deck);
+socketManager.on('vgmScratch', deck => vgmScratch.follow(deck));
+const roundPops = { backwards: document.getElementById('backwards-pop'), speaker: document.getElementById('speaker-pop'), minecraft: document.getElementById('minecraft-pop'), scratch: document.getElementById('scratch-pop') };
 let roundPopTimer = null;
-socketManager.on('roundIntro', ({ kind, duration = 4000 }) => {
+socketManager.on('roundIntro', ({ kind, duration = 4000, dj }) => {
   const pop = roundPops[kind];
   if (!pop) return;
+  if (dj) pop.querySelector('span').textContent = currentUser && dj === currentUser.username ? 'Eres el DJ. Arrastra el vinilo hacia arriba' : `Pincha ${dj}. Adivina el juego`;
   clearTimeout(roundPopTimer);
   for (const el of Object.values(roundPops)) el.hidden = true;
   pop.style.setProperty('--t', `${duration}ms`);
@@ -1121,7 +1128,7 @@ socketManager.on('songReveal', (reveal) => {
   vgmChat.reveal(reveal);
 });
 
-socketManager.on('roundStart', ({ roundNumber: num, audioToken, duration, recordTime, backwards, speaker }) => {
+socketManager.on('roundStart', ({ roundNumber: num, audioToken, duration, recordTime, backwards, speaker, scratch }) => {
   log.info(`Round ${num} starting`);
   document.title = `SQRRR VGM · Ronda ${num}`;
   vgmPausedState = false;
@@ -1141,14 +1148,15 @@ socketManager.on('roundStart', ({ roundNumber: num, audioToken, duration, record
 
   vgmChat.setBackwards(!!backwards);
   vgmPlayer.start({ duration, recordTime, backwards: !!backwards });
-  if ((backwards || speaker) && voteExtendBtn) {
+  if ((backwards || speaker || scratch) && voteExtendBtn) {
     voteExtendBtn.disabled = true;
     voteExtendBtn.style.opacity = '0.5';
   }
 
-  audioPlayer.src = `/audio-stream/${audioToken}`;
+  audioPlayer.src = scratch ? '' : `/audio-stream/${audioToken}`;
   audioPlayer.currentTime = 0;
   vgmSpeaker.start(speaker, audioPlayer);
+  vgmScratch.start(scratch, `/audio-stream/${audioToken}`, audioPlayer, currentUser && currentUser.username);
 
   audioPlayer.onloadedmetadata = () => {
     const audioDurationMs = audioPlayer.duration * 1000;
@@ -1244,6 +1252,7 @@ socketManager.on('roundEnd', ({ correctGame, correctSong, players }) => {
   vgmChat.setCorrectAnswer(correctGame, correctSong);
   vgmPlayer.stop(`${correctGame} - ${correctSong}`);
   vgmSpeaker.stop();
+  vgmScratch.stop();
 
   updatePlayerList(players, gamePlayerList);
 

@@ -250,7 +250,7 @@
       if (view.off) return;
       const now = performance.now();
       const p = toWorld(e.clientX, e.clientY);
-      const busy = !!document.querySelector('.vgm-speaker');
+      const busy = !!document.querySelector('.vgm-speaker, .vgm-deck.mine');
       if (busy) held.travel = 0;
       else if (pointer.seen) {
         const last = toWorld(pointer.x, pointer.y);

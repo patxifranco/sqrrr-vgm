@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300">
+  <defs>
+    <radialGradient id="disc" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0.3" stop-color="#1b1d26"/>
+      <stop offset="0.62" stop-color="#0b0c11"/>
+      <stop offset="0.9" stop-color="#20222c"/>
+      <stop offset="1" stop-color="#06070a"/>
+    </radialGradient>
+    <linearGradient id="label" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#e3eeff"/>
+      <stop offset="0.45" stop-color="#5f83dc"/>
+      <stop offset="1" stop-color="#2a3f9c"/>
+    </linearGradient>
+    <linearGradient id="pin" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#7b86a3"/>
+    </linearGradient>
+  </defs>
+  <circle cx="150" cy="150" r="148" fill="url(#disc)" stroke="#000000" stroke-width="2"/>
+  <g fill="none" stroke="#ffffff">
+    <circle cx="150" cy="150" r="140" stroke-opacity="0.1" stroke-width="1"/>
+    <circle cx="150" cy="150" r="131" stroke-opacity="0.05" stroke-width="3"/>
+    <circle cx="150" cy="150" r="121" stroke-opacity="0.12" stroke-width="1"/>
+    <circle cx="150" cy="150" r="112" stroke-opacity="0.05" stroke-width="4"/>
+    <circle cx="150" cy="150" r="101" stroke-opacity="0.12" stroke-width="1"/>
+    <circle cx="150" cy="150" r="92" stroke-opacity="0.05" stroke-width="3"/>
+    <circle cx="150" cy="150" r="82" stroke-opacity="0.12" stroke-width="1"/>
+    <circle cx="150" cy="150" r="72" stroke-opacity="0.06" stroke-width="3"/>
+  </g>
+  <circle cx="150" cy="150" r="58" fill="#06070a"/>
+  <circle cx="150" cy="150" r="54" fill="url(#label)" stroke="#16235f" stroke-width="2"/>
+  <path d="M150 150 L150 96 A54 54 0 0 1 196.8 123 Z" fill="#ffffff" fill-opacity="0.75"/>
+  <path d="M150 150 L150 204 A54 54 0 0 1 103.2 177 Z" fill="#16235f" fill-opacity="0.55"/>
+  <circle cx="150" cy="150" r="54" fill="none" stroke="#ffffff" stroke-opacity="0.6" stroke-width="1.5"/>
+  <text x="150" y="134" text-anchor="middle" font-family="Tahoma, Verdana, sans-serif" font-size="13" font-weight="bold" fill="#16235f" transform="rotate(-90 150 150)">SQRRR</text>
+  <circle cx="150" cy="150" r="13" fill="#16235f"/>
+  <circle cx="150" cy="150" r="6" fill="url(#pin)" stroke="#3b4666" stroke-width="1"/>
+</svg>
