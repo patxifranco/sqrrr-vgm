@@ -555,10 +555,9 @@
 
 .deck-mark {
   width: 2px;
-  margin-left: -1px;
+  margin-left: 191px;
   background: #5dff4f;
   box-shadow: 0 0 5px 1px rgba(93, 255, 79, 0.8);
-  will-change: transform;
 }
 
 .deck-body {
