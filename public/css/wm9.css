@@ -711,6 +711,19 @@
   filter: brightness(0.8);
 }
 
+.puzzle-dim {
+  position: absolute;
+  z-index: 59;
+  inset: -2000px;
+  background: rgba(6, 10, 28, 0.6);
+  pointer-events: none;
+  animation: deck-in 0.3s ease-out both;
+}
+
+.puzzle-dim.out {
+  animation: deck-out 0.5s ease-in both;
+}
+
 .vgm-puzzle.out {
   pointer-events: none;
   animation: puzzle-out 0.5s ease-in both;
@@ -751,8 +764,8 @@
 }
 
 .puzzle-head b {
-  font-size: 30px;
-  letter-spacing: 2px;
+  font-size: 28px;
+  letter-spacing: 1px;
 }
 
 .puzzle-head span {
@@ -760,10 +773,6 @@
   font-size: 17px;
   color: #2c3f7c;
   text-overflow: ellipsis;
-}
-
-.vgm-puzzle:not(.mine) .puzzle-head span {
-  font-weight: bold;
 }
 
 .puzzle-time {

@@ -631,6 +631,7 @@ socket.on('loginResult', ({ success, user, error }) => {
 });
 
 socket.on('kicked', ({ reason }) => {
+  socket.emit('leaveRoom');
   alert(reason);
   currentUser = null;
   showScreen('login');
@@ -1031,7 +1032,7 @@ socketManager.on('lobbyJoined', ({ roomCode, playerName }) => {
   showScreen('lobby');
 });
 
-socketManager.on('vgmJoined', ({ roomCode, playerName, roundActive: isRoundActive, autoPlayActive: isAutoPlayActive, roundNumber: currentRoundNum, currentAudioToken, roundStartTime: serverRoundStartTime, roundDuration: serverRoundDuration, recordTime, backwards, speaker, scratch, puzzle }) => {
+socketManager.on('vgmJoined', ({ roomCode, playerName, roundActive: isRoundActive, autoPlayActive: isAutoPlayActive, roundNumber: currentRoundNum, currentAudioToken, roundStartTime: serverRoundStartTime, roundDuration: serverRoundDuration, recordTime, backwards, speaker, scratch, puzzle, guessed, paused }) => {
   currentRoom = roomCode;
   gameRoomCode.textContent = 'VGM';
   lastPlayerCount = 0;
@@ -1042,6 +1043,9 @@ socketManager.on('vgmJoined', ({ roomCode, playerName, roundActive: isRoundActiv
   }
 
   resetRoundState();
+  vgmSpeaker.stop();
+  vgmScratch.stop();
+  vgmPuzzle.stop();
 
   showScreen('game');
   sendFontSettings();
@@ -1072,9 +1076,17 @@ socketManager.on('vgmJoined', ({ roomCode, playerName, roundActive: isRoundActiv
       startTimer(serverRoundDuration);
 
       addMsnMessage('SQRRR', 'Te has unido a una ronda en progreso', false);
+      if (guessed) {
+        guessedGame = true;
+        if (gameStatus) gameStatus.classList.add('guessed');
+        if (gameStatusValue) gameStatusValue.textContent = 'Correcto';
+        hintBtn.disabled = true;
+      }
     }
   } else if (isAutoPlayActive) {
     addMsnMessage('SQRRR', 'Bienvenido a SQRRR VGM. Esperando siguiente ronda...', false);
+    vgmPausedState = !!paused;
+    if (paused) addMsnMessage('SQRRR', 'El VGM está en pausa <button class="vgm-pause" title="Pausa">&#x25B6;</button>', false, { isBold: true });
   } else {
     addMsnMessage('SQRRR', 'Bienvenido a SQRRR VGM', false);
     window.showStartButtonAfterHistory = true;

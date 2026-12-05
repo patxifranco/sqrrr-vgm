@@ -97,14 +97,20 @@ function wire(audio) {
   source.connect(pan);
   pan.connect(dry);
   dry.connect(ctx.destination);
-  pan.connect(room);
   room.connect(wet);
   wet.connect(ctx.destination);
   const wake = () => { if (ctx.state === 'suspended') ctx.resume(); };
   document.addEventListener('pointerdown', wake);
   document.addEventListener('keydown', wake);
   wake();
-  return (graph = { ctx, pan, dry, wet });
+  return (graph = { ctx, pan, dry, wet, room, echo: false });
+}
+
+function echo(on) {
+  if (!graph || graph.echo === on) return;
+  graph.echo = on;
+  if (on) graph.pan.connect(graph.room);
+  else graph.pan.disconnect(graph.room);
 }
 
 function mix(volume, reverb, side) {
@@ -146,6 +152,7 @@ export const vgmSpeaker = {
     if (!round) return;
     wire(audio);
     if (round.elapsed >= round.listen) return mix(0, 0, 0);
+    echo(true);
     path = plan(round.seed);
     origin = performance.now() - (round.elapsed || 0);
     seen = performance.now();
@@ -164,12 +171,13 @@ export const vgmSpeaker = {
   hush(volume = 0) {
     cancelAnimationFrame(frame);
     mix(volume, 0, 0);
+    echo(false);
     if (!box) return;
     const gone = box;
     box = null;
     gone.classList.add('out');
     input.disabled = false;
-    input.focus();
+    if (!document.activeElement?.closest('.va-mini')) input.focus();
     setTimeout(() => gone.remove(), 220);
   }
 };

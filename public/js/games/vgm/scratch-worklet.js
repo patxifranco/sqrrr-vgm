@@ -11,8 +11,9 @@ class Scratch extends AudioWorkletProcessor {
     this.target = 0;
     this.error = 0;
     this.port.onmessage = ({ data }) => {
-      if (data.channels) {
-        this.channels = data.channels;
+      if (data.channels || data.stop) {
+        this.channels = data.channels || null;
+        this.over = !!data.stop;
         return;
       }
       this.target = data.rate;
@@ -27,7 +28,7 @@ class Scratch extends AudioWorkletProcessor {
   process(inputs, outputs) {
     const out = outputs[0];
     const data = this.channels;
-    if (!data) return true;
+    if (!data) return !this.over;
     const length = data[0].length;
     for (let i = 0; i < out[0].length; i++) {
       this.rate += (this.target - this.rate) * GLIDE;

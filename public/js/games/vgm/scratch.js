@@ -224,7 +224,10 @@ export const vgmScratch = {
   stop() {
     cancelAnimationFrame(frame);
     release();
-    if (node) node.disconnect();
+    if (node) {
+      node.port.postMessage({ stop: true });
+      node.disconnect();
+    }
     node = null;
     if (!box) return;
     const gone = box;

@@ -81,14 +81,14 @@ function ffmpegClip(url, start, out, lead = '') {
 
 const reversedName = file => `${file.replace(/\.[^.]+$/, '')}.rev.m4a`;
 function reverseClip(file, seconds) {
-  const name = reversedName(file), out = path.join(AUDIO_DIR, name);
+  const name = reversedName(file), out = path.join(AUDIO_DIR, name), part = path.join(AUDIO_DIR, `part-${name}`);
   if (fs.existsSync(out)) return Promise.resolve(name);
   return new Promise((resolve, reject) => {
-    const p = spawn(FFMPEG, ['-y', '-loglevel', 'error', '-t', String(seconds), '-i', path.join(AUDIO_DIR, file), '-vn', '-af', 'areverse', '-c:a', 'aac', '-b:a', '80k', '-movflags', '+faststart', out]);
-    const failed = error => { fs.unlink(out, () => {}); reject(error); };
+    const p = spawn(FFMPEG, ['-y', '-loglevel', 'error', '-t', String(seconds), '-i', path.join(AUDIO_DIR, file), '-vn', '-af', 'areverse', '-c:a', 'aac', '-b:a', '80k', '-movflags', '+faststart', part]);
+    const failed = error => { fs.unlink(part, () => {}); reject(error); };
     const timer = setTimeout(() => p.kill('SIGKILL'), 20000);
     p.on('error', e => { clearTimeout(timer); failed(e); });
-    p.on('close', code => { clearTimeout(timer); code === 0 ? resolve(name) : failed(new Error(`ffmpeg exit ${code}`)); });
+    p.on('close', code => { clearTimeout(timer); code === 0 ? fs.rename(part, out, error => error ? failed(error) : resolve(name)) : failed(new Error(`ffmpeg exit ${code}`)); });
   });
 }
 

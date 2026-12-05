@@ -2,6 +2,7 @@ const STAGE_W = 1920, STAGE_H = 1080;
 const BOX_W = 1000, BOX_H = 530;
 const AREA_X = 30, AREA_Y = 50, AREA_W = 1860, AREA_H = 700;
 const GAP = 24;
+const OTHERS = 0.85;
 const PIECE_W = 100, PIECE_H = 96;
 const TRAY_X = 30, TRAY_Y = 70, TRAY_W = 940, TRAY_H = 250;
 const TRAY_PAD = 12;
@@ -20,6 +21,7 @@ const letter = id => String.fromCharCode(65 + id);
 const mouse = { x: 0, y: 0 };
 let engine = null;
 let round = null;
+let dim = null;
 let mine = null;
 let player = null;
 let sound = null;
@@ -131,7 +133,7 @@ function roll(first, offset = 0) {
 function toggle() {
   if (!sound || round.done) return;
   if (run) {
-    rest = { slot: run.slot, offset: engine.ctx.currentTime - started };
+    rest = { slot: run.slot, offset: Math.min(span, engine.ctx.currentTime - started) };
     run = null;
     hush();
   } else {
@@ -224,8 +226,7 @@ window.addEventListener('pointercancel', drop);
 window.addEventListener('blur', drop);
 
 function label(board) {
-  const state = board.solved ? (round.done || !board.mine ? 'Resuelto' : 'Resuelto. Esperando a los demás') : round.done ? 'Se acabó el tiempo' : board.mine ? 'Ordena los trozos de la canción' : '';
-  board.tip.textContent = board.mine ? state : [board.name, state].filter(Boolean).join(' · ');
+  board.tip.textContent = board.solved ? (round.done || !board.mine ? 'Resuelto' : 'Resuelto. Esperando a los demás') : round.done ? 'Se acabó el tiempo' : board.mine ? 'Ordena los trozos de la canción' : '';
   board.box.classList.toggle('solved', board.solved);
   board.box.classList.toggle('done', round.done);
 }
@@ -235,14 +236,15 @@ function build(board, place) {
   box.className = board.mine ? 'vgm-puzzle mine' : 'vgm-puzzle';
   box.style.left = `${place.x - BOX_W / 2}px`;
   box.style.top = `${place.y - BOX_H / 2}px`;
-  box.style.scale = place.scale;
-  box.innerHTML = '<div class="puzzle-head"><img alt="" draggable="false"><b>PUZZLE</b><span></span></div>'
+  box.style.scale = place.scale * (board.mine ? 1 : OTHERS);
+  box.innerHTML = '<div class="puzzle-head"><img alt="" draggable="false"><b></b><span></span></div>'
     + `<i class="puzzle-time"><i style="animation-duration:${round.time}ms;animation-delay:${-round.elapsed}ms"></i></i>`
     + '<i class="puzzle-tray"></i><i class="puzzle-line"></i>'
     + '<button class="wmp-btn wmp-big puzzle-play" title="Reproducir / pausa"><span class="ico-play"></span><span class="ico-pause"></span></button>'
     + board.cut.map((_, k) => `<i class="puzzle-slot" style="left:${SLOT_X + k * SLOT_STEP}px;top:${SLOT_Y}px">${k + 1}</i>`).join('')
     + board.cut.map((_, id) => `<div class="puzzle-piece"><canvas width="${PIECE_W * 2}" height="${PIECE_H * 2}"></canvas><b>${letter(id)}</b><i></i></div>`).join('');
   box.querySelector('img').src = board.avatar || 'profiles/default.svg';
+  box.querySelector('.puzzle-head b').textContent = board.name;
   Object.assign(board, { box, seat: place, far: null, tip: box.querySelector('.puzzle-head span'), pieces: [...box.querySelectorAll('.puzzle-piece')], spots: [...box.querySelectorAll('.puzzle-slot')], button: box.querySelector('.puzzle-play') });
   if (board.mine) {
     board.pieces.forEach((piece, id) => piece.addEventListener('pointerdown', e => grab(e, id)));
@@ -281,6 +283,12 @@ function tick() {
 }
 
 function shut() {
+  if (dim) {
+    const gone = dim;
+    dim = null;
+    gone.classList.add('out');
+    setTimeout(() => gone.remove(), SHRINK);
+  }
   if (!round) return;
   for (const board of round.boards) {
     const gone = board.box;
@@ -322,6 +330,9 @@ export const vgmPuzzle = {
     wire();
     player = audio;
     round = next;
+    dim = document.createElement('i');
+    dim.className = 'puzzle-dim';
+    stage.appendChild(dim);
     const layout = fit(round.boards.length);
     round.boards.forEach((board, i) => {
       board.mine = board.username === me;
