@@ -1,4 +1,4 @@
-import { steer } from './steady.js';
+import { steer, fresh, TURN } from './steady.js';
 
 const STAGE_W = 1920, STAGE_H = 1080;
 const DECK_W = 480, DECK_H = 340;
@@ -8,7 +8,6 @@ const DEAD = 18;
 const DEAF = false, DEAF_CUT = 200, DEAF_STAGES = 2;
 const SEND = 50;
 const SAMPLE = 100, SAMPLES = 400;
-const TURN = 280;
 const ARM_SWEEP = 24;
 const UNKNOWN_LENGTH = 60;
 
@@ -17,7 +16,6 @@ const input = document.getElementById('guess-input');
 const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
 const mouse = { x: 0, y: 0 };
 const deck = { x: START_X, y: START_Y, pos: 0, rate: 0 };
-const spin = { hand: 0, time: 0, steady: 0, rate: 0 };
 let engine = null;
 let node = null;
 let box = null;
@@ -29,6 +27,7 @@ let held = false;
 let moving = null;
 let pull = 0;
 let angle = null;
+let spin = fresh();
 let turned = 0;
 let samples = [];
 let sampled = 0;
@@ -75,12 +74,12 @@ function tick() {
   const dt = clamp((now - seen) / 1000, 0.001, 0.1);
   seen = now;
   if (mine) {
-    deck.rate = steer(spin, pull / dt / TURN, held, dt);
-    turned += spin.hand * TURN * dt;
+    deck.rate = steer(spin, pull / dt, held, dt);
+    turned += spin.hand * dt;
     pull = 0;
     if (now - sampled > SAMPLE && samples.length < SAMPLES) {
       sampled = now;
-      samples.push(held ? Math.round(spin.hand * 100) : null);
+      samples.push(held ? Math.round(spin.hand) : null);
     }
   }
   deck.pos += deck.rate * dt;
@@ -159,7 +158,7 @@ export const vgmScratch = {
     player = audio;
     mine = round.dj === me;
     Object.assign(deck, { x: START_X, y: START_Y, pos: 0, rate: 0 });
-    Object.assign(spin, { hand: 0, time: 0, steady: 0, rate: 0 });
+    spin = fresh();
     turned = 0;
     samples = [];
     length = UNKNOWN_LENGTH;
