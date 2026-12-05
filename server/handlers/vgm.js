@@ -642,7 +642,7 @@ function newBomb(lobby) {
     .sort((a, b) => a[0] - b[0])
     .map(pair => pair[1]);
   if (order.length < 2) return null;
-  return { order, out: [], holder: order[0].username, left: bombFuse(), burned: 0, litAt: null, songAt: null, dueAt: 0, timer: null, song: null, token: null, gone: false, done: false };
+  return { order, out: [], holder: order[0].username, left: bombFuse(), litAt: null, songAt: null, dueAt: 0, timer: null, song: null, token: null, gone: false, done: false };
 }
 
 const bombView = bomb => ({
@@ -653,7 +653,7 @@ const bombView = bomb => ({
   gone: bomb.gone || bomb.done,
   wait: bomb.litAt ? 0 : Math.max(0, bomb.dueAt - Date.now()),
   at: bomb.litAt ? Date.now() - bomb.songAt : 0,
-  burned: bomb.burned + (bomb.litAt ? Date.now() - bomb.litAt : 0)
+  left: Math.max(0, bomb.left - (bomb.litAt ? Date.now() - bomb.litAt : 0))
 });
 
 function bombNext(bomb, username) {
@@ -664,9 +664,7 @@ function bombNext(bomb, username) {
 function bombDouse(bomb) {
   clearTimeout(bomb.timer);
   if (!bomb.litAt) return;
-  const spent = Date.now() - bomb.litAt;
-  bomb.left -= spent;
-  bomb.burned += spent;
+  bomb.left -= Date.now() - bomb.litAt;
   bomb.litAt = null;
 }
 
@@ -731,7 +729,7 @@ function bombBlow(roomCode, context, bomb) {
     if (!bombLive(roomCode, context, bomb)) return;
     const alive = bombAlive(bomb);
     if (alive.length < 2) return bombEnd(roomCode, context, bomb);
-    Object.assign(bomb, { gone: false, left: bombFuse(), burned: 0, holder: bombNext(bomb, seat.username).username });
+    Object.assign(bomb, { gone: false, left: bombFuse(), holder: bombNext(bomb, seat.username).username });
     bombServe(roomCode, context, bomb);
   }, BOMB_BOOM);
 }

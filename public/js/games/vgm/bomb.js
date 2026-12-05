@@ -6,12 +6,12 @@ const PERCH = 46;
 const TIP_X = 56, TIP_Y = -63;
 const FLY = 650, FLY_AFTER = 250, ARC = 70, ARC_FAR = 0.05;
 const DROP = 420, DROP_FROM = 460;
-const HEAT = 30000;
+const RUSH = 30000, RUSH_RATE = 2.2;
 const FLASH = 150;
 const SHRINK = 500;
 const QUAKE = 520;
 const GRAVITY = 1100;
-const FUSE_LEVEL = 2.5;
+const LOOPS = [['fuse_loop.mp3', 2.5], ['clock_loop.mp3', 1.5]];
 const BLASTS = [['explosion.mp3', 0.7], ['deltarune_explosion.mp3', 2.2], ['minecraft_explosion.mp3', 0.75], ['vine_explosion.mp3', 0.55]];
 
 const stage = document.getElementById('vgm-stage');
@@ -29,8 +29,8 @@ let pen = null;
 let pose = null;
 let move = null;
 let lit = null;
-let burned = 0;
-let hiss = null;
+let left = 0;
+let loops = null;
 let sparks = [];
 let puffs = [];
 let blasts = [];
@@ -50,7 +50,7 @@ function wire() {
   document.addEventListener('keydown', wake);
   wake();
   const fetched = file => fetch(file).then(response => response.arrayBuffer()).then(data => ctx.decodeAudioData(data)).catch(() => null);
-  sounds = { fuse: fetched('fuse_loop.mp3'), blasts: BLASTS.map(([file]) => fetched(file)) };
+  sounds = { loops: LOOPS.map(([file]) => fetched(file)), blasts: BLASTS.map(([file]) => fetched(file)) };
   return (engine = { ctx, gain });
 }
 
@@ -66,18 +66,22 @@ function sound(buffer, level, loop = false) {
   return { source, gain };
 }
 
-function burn(on) {
-  if (hiss) {
-    const old = hiss;
-    hiss = null;
+function hum(on) {
+  if (on && loops) return;
+  for (const old of loops || []) {
     old.gain.gain.setTargetAtTime(0, engine.ctx.currentTime, 0.03);
     old.source.stop(engine.ctx.currentTime + 0.2);
   }
+  loops = null;
   if (!on) return;
-  const live = round;
-  sounds.fuse.then(buffer => {
-    if (buffer && round === live && lit !== null && !hiss) hiss = sound(buffer, FUSE_LEVEL, true);
-  });
+  const mine = loops = [];
+  sounds.loops.forEach((ready, i) => ready.then(buffer => {
+    if (buffer && loops === mine) mine.push(sound(buffer, LOOPS[i][1], true));
+  }));
+}
+
+function rush(now) {
+  return 1 - clamp((left - (lit === null ? 0 : now - lit)) / RUSH, 0, 1);
 }
 
 function after(wait, run) {
@@ -149,7 +153,6 @@ function disarm() {
 
 function quiet() {
   lit = null;
-  burn(false);
   if (!player) return;
   player.pause();
   player.muted = true;
@@ -158,7 +161,8 @@ function quiet() {
 function cue(view) {
   const mine = ++cued;
   quiet();
-  burned = view.burned;
+  left = view.left;
+  hum(true);
   player.loop = true;
   player.src = `/audio-stream/${view.token}`;
   player.load();
@@ -168,7 +172,6 @@ function cue(view) {
     player.currentTime = view.at / 1000;
     player.muted = false;
     player.play().catch(() => {});
-    burn(true);
   });
 }
 
@@ -294,7 +297,8 @@ function tick() {
   const dt = clamp((now - seen) / 1000, 0.001, 0.05);
   seen = now;
   engine.gain.gain.value = player.volume;
-  const heat = lit === null ? 0 : clamp((burned + now - lit) / HEAT, 0, 1);
+  const heat = bomb ? rush(now) : 0;
+  for (const loop of loops || []) loop.source.playbackRate.value = 1 + (RUSH_RATE - 1) * heat;
   if (bomb && pose) {
     let squash = 1;
     if (move) {
@@ -358,6 +362,7 @@ export const vgmBomb = {
     const hit = seat(username);
     const at = pose ? { x: pose.x, y: pose.y } : hit ? perch(hit) : null;
     quiet();
+    hum(false);
     round.gone = true;
     disarm();
     if (hit) hit.out = 'boom';
@@ -377,6 +382,7 @@ export const vgmBomb = {
   win({ username }) {
     if (!round) return;
     quiet();
+    hum(false);
     round.over = true;
     disarm();
     const best = seat(username);
@@ -390,6 +396,7 @@ export const vgmBomb = {
     stage.classList.remove('bomb-quake');
     if (!round) return;
     quiet();
+    hum(false);
     player.loop = false;
     player.muted = false;
     disarm();
