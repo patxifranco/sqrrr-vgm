@@ -4,8 +4,8 @@ const TOP = 4;
 const CRUISE_FROM = 0.35;
 const CRUISE_WAIT = 0.25;
 const CRUISE_IN = 0.4, CRUISE_OUT = 0.08;
-const CRUISE_GIVE = 0.25;
-const CRUISE_EASE = 0.25;
+const CRUISE_GIVE = 0.5;
+const CRUISE_EASE = 0.4;
 
 const toward = (dt, time) => 1 - Math.exp(-dt / time);
 
