@@ -1100,7 +1100,6 @@ socketManager.on('chatMessage', ({ system, message }) => {
 
 vgmSpeaker.report = score => socketManager.emit('vgmSpeakerScore', score);
 vgmScratch.send = deck => socketManager.emit('vgmScratch', deck);
-vgmScratch.log = samples => socketManager.emit('vgmScratchLog', samples);
 socketManager.on('vgmScratch', deck => vgmScratch.follow(deck));
 const roundPops = { backwards: document.getElementById('backwards-pop'), speaker: document.getElementById('speaker-pop'), minecraft: document.getElementById('minecraft-pop'), scratch: document.getElementById('scratch-pop') };
 let roundPopTimer = null;

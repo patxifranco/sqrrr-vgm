@@ -205,8 +205,8 @@ const { COLORS, DEFAULT_COLOR, ytFirstVideo } = require('./tierlist');
 const discord = require('../discord');
 const { coverThumb, reverseClip } = require('./vgmadd');
 const covers = require('../mccovers');
-const SPECIAL_CHANCE = 1;
-const SPECIAL_ROUNDS = ['scratch'];
+const SPECIAL_CHANCE = 0.2;
+const SPECIAL_ROUNDS = ['backwards', 'speaker', 'minecraft', 'scratch'];
 const SPEAKER_LISTEN = 15000;
 const SPEAKER_ANSWER = 12000;
 const SCRATCH_TIME = 30000;
@@ -624,13 +624,6 @@ function setupHandlers(io, socket, context) {
     const lobby = lobbies[room];
     if (!lobby || !lobby.roundActive || !lobby.scratch || !deck || lobby.scratch.dj !== getLoggedInUsername()) return;
     socket.to(room).volatile.emit('vgmScratch', { x: +deck.x || 0, y: +deck.y || 0, pos: +deck.pos || 0, rate: +deck.rate || 0 });
-  });
-
-  socket.on('vgmScratchLog', (samples) => {
-    const lobby = lobbies[getCurrentRoom()];
-    const username = getLoggedInUsername();
-    if (!lobby || !username || lobby.lastDj !== username || !Array.isArray(samples)) return;
-    console.log('[SCRATCH]', username, JSON.stringify(samples.slice(0, 400).map(v => v === null ? null : Math.round(+v) || 0)));
   });
 
   socket.on('vgmSnow', (data) => {

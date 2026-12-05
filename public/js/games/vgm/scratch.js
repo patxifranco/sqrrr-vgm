@@ -5,9 +5,8 @@ const DECK_W = 480, DECK_H = 340;
 const START_X = 1070, START_Y = 170;
 const CENTER_X = 175, CENTER_Y = 170;
 const DEAD = 18;
-const DEAF_CUT = 200, DEAF_STAGES = 2;
+const DEAF_CUT = 190, DEAF_STAGES = 2;
 const SEND = 50;
-const SAMPLE = 100, SAMPLES = 400;
 const ARM_SWEEP = 24;
 const UNKNOWN_LENGTH = 60;
 
@@ -29,8 +28,6 @@ let pull = 0;
 let angle = null;
 let spin = fresh();
 let turned = 0;
-let samples = [];
-let sampled = 0;
 let seen = 0;
 let sent = 0;
 let frame = 0;
@@ -77,10 +74,6 @@ function tick() {
     deck.rate = steer(spin, pull / dt, held, dt);
     turned += spin.hand * dt;
     pull = 0;
-    if (now - sampled > SAMPLE && samples.length < SAMPLES) {
-      sampled = now;
-      samples.push(held ? Math.round(spin.hand) : null);
-    }
   }
   deck.pos += deck.rate * dt;
   if (deck.pos < 0 || deck.pos > length) {
@@ -151,7 +144,6 @@ function grab(e) {
 
 export const vgmScratch = {
   send: null,
-  log: null,
   start(round, url, audio, me) {
     this.stop();
     if (!round) return;
@@ -160,7 +152,6 @@ export const vgmScratch = {
     Object.assign(deck, { x: START_X, y: START_Y, pos: 0, rate: 0 });
     spin = fresh();
     turned = 0;
-    samples = [];
     length = UNKNOWN_LENGTH;
     seen = performance.now();
     box = document.createElement('div');
@@ -189,7 +180,6 @@ export const vgmScratch = {
     const gone = box;
     box = null;
     if (mine) input.disabled = false;
-    if (mine && vgmScratch.log) vgmScratch.log(samples);
     gone.classList.add('out');
     setTimeout(() => gone.remove(), 220);
   }
