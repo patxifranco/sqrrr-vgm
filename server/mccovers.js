@@ -5,7 +5,8 @@ const SEEDS = require('./mcseeds.json').flatMap(entry => entry.songs.map(song =>
 
 const AUDIO_DIR = path.join(__dirname, '..', 'public', 'audio');
 const TRIED_FILE = path.join(__dirname, '..', 'mc-tried.json');
-const EVERY = 20000;
+const EVERY = 45000;
+const REST = 900000;
 const SHORTEST = 30, LONGEST = 480;
 const TRIM = 'silenceremove=start_periods=1:start_threshold=-45dB,';
 const COVER = / note ?blocks? /;
@@ -23,6 +24,7 @@ const named = (title, name) => !!norm(name) && new RegExp(` ${norm(name)} (?!${N
 
 let pool = null;
 let tried = new Set();
+let rest = 0;
 try { tried = new Set(JSON.parse(fs.readFileSync(TRIED_FILE, 'utf8'))); } catch (e) {}
 
 function fits(want, video) {
@@ -67,6 +69,7 @@ async function step() {
     tried.add(key(want));
     fs.writeFileSync(TRIED_FILE, JSON.stringify([...tried]));
   } catch (e) {
+    if (/not a bot/.test(e.message)) rest = Date.now() + REST;
     warn('MCCOVER', `"${want.song}" (${want.game}) failed`, e.message);
   }
 }
@@ -81,7 +84,7 @@ function start(refs) {
   if (process.env.MC_COVER_SCAN !== 'on') return;
   let busy = false;
   setInterval(() => {
-    if (busy) return;
+    if (busy || Date.now() < rest) return;
     busy = true;
     step().finally(() => { busy = false; });
   }, EVERY);
