@@ -6,9 +6,10 @@ const CRUISE_FROM = 0.35 * TURN;
 const CRUISE_WAIT = 0.25;
 const CRUISE_IN = 0.4, CRUISE_OUT = 0.08;
 const CRUISE_GIVE = 0.5;
-const CRUISE_EASE = 0.4;
-const PACE_TIME = 6;
-const PACE_GIVE = 0.75;
+const CRUISE_EASE = 0.2;
+const PACE_LAPS = 2;
+const PACE_MIN = 0.75 * TURN, PACE_MAX = 1.6 * TURN;
+const PACE_GIVE = 1;
 
 const toward = (dt, time) => 1 - Math.exp(-dt / time);
 
@@ -39,9 +40,9 @@ export function steer(spin, raw, held, dt) {
   const cruising = spin.time > CRUISE_WAIT;
   spin.steady += ((cruising ? 1 : 0) - spin.steady) * toward(dt, cruising ? CRUISE_IN : CRUISE_OUT);
   const loop = lap(spin);
-  if (loop) spin.pace = spin.pace ? spin.pace + (loop - spin.pace) * toward(dt, PACE_TIME) : loop;
+  if (loop && !spin.pace && spin.swept >= PACE_LAPS * 360) spin.pace = Math.max(PACE_MIN, Math.min(PACE_MAX, loop));
   const plain = spin.hand / TURN;
-  const even = loop ? (loop / spin.pace) ** PACE_GIVE : (spin.hand / (spin.pace || TURN)) ** CRUISE_GIVE;
+  const even = loop ? (loop / (spin.pace || TURN)) ** PACE_GIVE : (spin.hand / (spin.pace || TURN)) ** CRUISE_GIVE;
   const wanted = spin.hand > 0 ? plain + (even - plain) * spin.steady : plain;
   spin.rate += (wanted - spin.rate) * toward(dt, Math.max(0.001, spin.steady * CRUISE_EASE));
   return spin.rate;
