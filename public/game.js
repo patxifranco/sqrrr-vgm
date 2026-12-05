@@ -1065,7 +1065,7 @@ socketManager.on('vgmJoined', ({ roomCode, playerName, roundActive: isRoundActiv
       audioPlayer.play().catch(() => {});
       vgmSpeaker.start(speaker, audioPlayer);
       vgmScratch.start(scratch, `/audio-stream/${currentAudioToken}`, audioPlayer, currentUser && currentUser.username);
-      vgmPuzzle.start(puzzle, `/audio-stream/${currentAudioToken}`, audioPlayer);
+      vgmPuzzle.start(puzzle, audioPlayer, currentUser && currentUser.username);
 
       roundStartTime = serverRoundStartTime;
       roundDuration = serverRoundDuration;
@@ -1106,14 +1106,18 @@ vgmSpeaker.report = score => socketManager.emit('vgmSpeakerScore', score);
 vgmScratch.send = deck => socketManager.emit('vgmScratch', deck);
 socketManager.on('vgmScratch', deck => vgmScratch.follow(deck));
 vgmPuzzle.send = (name, data) => socketManager.emit(name, data);
-socketManager.on('puzzleSolved', () => vgmPuzzle.solved());
+socketManager.on('puzzleDrag', hold => vgmPuzzle.drag(hold));
+socketManager.on('puzzleMove', state => vgmPuzzle.move(state));
+socketManager.on('puzzleWave', state => vgmPuzzle.wave(state));
+socketManager.on('puzzleSolved', state => vgmPuzzle.solved(state));
 socketManager.on('puzzleDone', () => vgmPuzzle.done());
 socketManager.on('puzzleResult', ({ html, duration }) => {
   roundDuration = duration;
   vgmTimer.setDuration(duration);
   vgmPlayer.setDuration(duration);
-  const div = sqrrrSays(html);
   const strip = vgmPuzzle.result();
+  if (!html) return;
+  const div = sqrrrSays(html);
   if (strip) div.querySelector('.msg-body').insertBefore(strip, div.querySelector('.speaker-ask'));
   vgmChat.append(div);
 });
@@ -1182,7 +1186,7 @@ socketManager.on('roundStart', ({ roundNumber: num, audioToken, duration, record
   audioPlayer.currentTime = 0;
   vgmSpeaker.start(speaker, audioPlayer);
   vgmScratch.start(scratch, `/audio-stream/${audioToken}`, audioPlayer, currentUser && currentUser.username);
-  vgmPuzzle.start(puzzle, `/audio-stream/${audioToken}`, audioPlayer);
+  vgmPuzzle.start(puzzle, audioPlayer, currentUser && currentUser.username);
 
   audioPlayer.onloadedmetadata = () => {
     const audioDurationMs = audioPlayer.duration * 1000;

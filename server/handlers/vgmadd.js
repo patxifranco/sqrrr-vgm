@@ -116,11 +116,11 @@ const FIELD_RE = /^(game|song|date|composers|platforms|alias:[a-z]\d{1,16})$/;
 let chain = Promise.resolve();
 const queued = job => { const run = chain.then(job, job); chain = run.catch(() => {}); return run; };
 
-function setupHandlers(io, socket, { getLoggedInUsername, getUser, songs, addedSongs, addSong, removeSong, saveSongs, generateAudioToken, lastRevealedId, VGM_ROOM }) {
+function setupHandlers(io, socket, { getLoggedInUsername, getUser, songs, addedSongs, addSong, removeSong, saveSongs, generateAudioToken, lastRevealedIds, VGM_ROOM }) {
   const fail = (message, e) => { if (e) warn('VGMADD', message, e.message); socket.emit('vaError', { message }); };
   const isAdmin = username => !!(getUser(username) || {}).isAdmin;
   const isAdded = (src, game, song) => songs.some(s => !s.minecraft && ((s.src && s.src === src) || (norm(s.game) === norm(game) && norm(s.song) === norm(song))));
-  const canEdit = (entry, username) => entry.addedBy === username || isAdmin(username) || entry.id === lastRevealedId();
+  const canEdit = (entry, username) => entry.addedBy === username || isAdmin(username) || lastRevealedIds().includes(entry.id);
   const stateOf = id => {
     const s = sessions.get(id);
     return { id, drafts: s.drafts, locks: Object.fromEntries(Object.entries(s.locks).map(([f, l]) => [f, { user: l.user, color: l.color }])) };

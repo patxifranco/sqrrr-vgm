@@ -706,6 +706,11 @@
   animation: puzzle-in 0.3s cubic-bezier(0.2, 1.4, 0.4, 1) both;
 }
 
+.vgm-puzzle:not(.mine) {
+  pointer-events: none;
+  filter: brightness(0.8);
+}
+
 .vgm-puzzle.out {
   pointer-events: none;
   animation: puzzle-out 0.5s ease-in both;
@@ -723,20 +728,42 @@
   position: absolute;
 }
 
-.puzzle-title {
-  left: 50px;
-  top: 16px;
+.puzzle-head {
+  left: 46px;
+  top: 12px;
+  width: 580px;
+  height: 46px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.puzzle-head img {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  margin: 3px;
+  border-radius: 6px;
+  object-fit: cover;
+  box-shadow: 0 0 0 2px #ffffff, 0 0 0 3px #55627f;
+}
+
+.puzzle-head b {
   font-size: 30px;
-  line-height: 40px;
   letter-spacing: 2px;
 }
 
-.puzzle-tip {
-  left: 196px;
-  top: 25px;
+.puzzle-head span {
+  overflow: hidden;
   font-size: 17px;
-  line-height: 24px;
   color: #2c3f7c;
+  text-overflow: ellipsis;
+}
+
+.vgm-puzzle:not(.mine) .puzzle-head span {
+  font-weight: bold;
 }
 
 .puzzle-time {

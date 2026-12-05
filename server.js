@@ -715,7 +715,7 @@ io.on('connection', (socket) => {
     removeSong,
     saveSongs,
     generateAudioToken,
-    lastRevealedId: () => ((lobbies.VGM || {}).lastSong || {}).id,
+    lastRevealedIds: () => ((lobbies.VGM || {}).lastSongs || []).map(song => song.id),
     VGM_ROOM: 'VGM'
   });
   wordleHandler.setupHandlers(io, socket, {
