@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 150 150">
+  <defs>
+    <radialGradient id="head" cx="0.36" cy="0.28" r="0.82">
+      <stop offset="0" stop-color="#ffb3a1"/>
+      <stop offset="0.24" stop-color="#ee4a37"/>
+      <stop offset="0.66" stop-color="#b01b12"/>
+      <stop offset="1" stop-color="#5e0a06"/>
+    </radialGradient>
+    <radialGradient id="body" cx="0.34" cy="0.16" r="1">
+      <stop offset="0" stop-color="#ff9c88"/>
+      <stop offset="0.22" stop-color="#e53b2a"/>
+      <stop offset="0.62" stop-color="#a51810"/>
+      <stop offset="1" stop-color="#560905"/>
+    </radialGradient>
+    <radialGradient id="bounce" cx="0.78" cy="0.9" r="0.6">
+      <stop offset="0.68" stop-color="#ffb9a8" stop-opacity="0"/>
+      <stop offset="0.92" stop-color="#ffb9a8" stop-opacity="0.5"/>
+      <stop offset="1" stop-color="#ffb9a8" stop-opacity="0.1"/>
+    </radialGradient>
+    <linearGradient id="mask" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#4a5a94"/>
+      <stop offset="0.3" stop-color="#1b2552"/>
+      <stop offset="1" stop-color="#05070f"/>
+    </linearGradient>
+    <linearGradient id="gloss" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.85"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="eye" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#c3e0f2"/>
+    </linearGradient>
+  </defs>
+  <ellipse cx="75" cy="141" rx="48" ry="5.5" fill="#0a143c" opacity="0.22"/>
+  <path d="M104,45 C114,39 121,47 133,38 L129,50 C121,54 113,50 105,53 Z" fill="url(#mask)" stroke="#02030a" stroke-width="1.2" stroke-linejoin="round"/>
+  <path d="M104,50 C113,52 118,60 129,58 L122,66 C114,66 110,58 104,57 Z" fill="url(#mask)" stroke="#02030a" stroke-width="1.2" stroke-linejoin="round"/>
+  <path d="M75,72 C105,72 122,94 124,127 C124.5,135 119,140 111,140 L39,140 C31,140 25.5,135 26,127 C28,94 45,72 75,72 Z" fill="url(#body)" stroke="#3d0705" stroke-width="1.6"/>
+  <path d="M75,72 C105,72 122,94 124,127 C124.5,135 119,140 111,140 L39,140 C31,140 25.5,135 26,127 C28,94 45,72 75,72 Z" fill="url(#bounce)"/>
+  <path d="M52,84 C42,92 37,106 36,122 C44,112 52,96 66,84 C61,81 56,81 52,84 Z" fill="url(#gloss)" opacity="0.75"/>
+  <circle cx="75" cy="46" r="32" fill="url(#head)" stroke="#3d0705" stroke-width="1.6"/>
+  <circle cx="75" cy="46" r="31" fill="url(#bounce)"/>
+  <path d="M44.2,37.5 Q75,45 105.8,37.5 A32,32 0 0 1 105,57 Q75,66 45,57 A32,32 0 0 1 44.2,37.5 Z" fill="url(#mask)" stroke="#02030a" stroke-width="1.2"/>
+  <path d="M46,39.6 Q75,47 104,39.6" fill="none" stroke="#9db4f2" stroke-width="1.3" stroke-linecap="round" opacity="0.6"/>
+  <path d="M51,52 Q57,44.5 71,49.5 Q63,58 51,52 Z" fill="url(#eye)" stroke="#02030a" stroke-width="0.9"/>
+  <path d="M79,49.5 Q93,44.5 99,52 Q87,58 79,49.5 Z" fill="url(#eye)" stroke="#02030a" stroke-width="0.9"/>
+  <circle cx="64.2" cy="51.4" r="3.1" fill="#0b0f22"/>
+  <circle cx="92.4" cy="51.4" r="3.1" fill="#0b0f22"/>
+  <circle cx="65.2" cy="50.3" r="1" fill="#ffffff"/>
+  <circle cx="93.4" cy="50.3" r="1" fill="#ffffff"/>
+  <ellipse cx="62" cy="26" rx="19" ry="9.5" transform="rotate(-24 62 26)" fill="url(#gloss)"/>
+  <ellipse cx="55" cy="24" rx="5.5" ry="3" transform="rotate(-24 55 24)" fill="#ffffff" opacity="0.85"/>
+</svg>
