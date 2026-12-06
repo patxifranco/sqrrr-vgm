@@ -1,7 +1,7 @@
 import { muffle } from './speaker.js';
 
 const W = 820, H = 300;
-const BRUSH = 26;
+const BRUSH = 10;
 const GRID = 10;
 const CLEAR = 0.85;
 const CUT_MIN = 110, CUT_MAX = 16000, CURVE = 1.6;
@@ -60,9 +60,9 @@ function scrape(from, to) {
   pen.lineTo(to.x, to.y);
   pen.stroke();
   for (let i = 0; i <= Math.hypot(dx, dy) / 5; i++) {
-    const along = Math.random(), turn = Math.random() * Math.PI * 2, reach = BRUSH + Math.random() * 7;
+    const along = Math.random(), turn = Math.random() * Math.PI * 2, reach = BRUSH + Math.random() * 4;
     pen.beginPath();
-    pen.arc(from.x + dx * along + Math.cos(turn) * reach, from.y + dy * along + Math.sin(turn) * reach, 1.5 + Math.random() * 4, 0, Math.PI * 2);
+    pen.arc(from.x + dx * along + Math.cos(turn) * reach, from.y + dy * along + Math.sin(turn) * reach, 1 + Math.random() * 2.5, 0, Math.PI * 2);
     pen.fill();
   }
   dirty = true;
@@ -116,18 +116,11 @@ function spot(event) {
   return { x: (event.clientX - r.left) / r.width * W, y: (event.clientY - r.top) / r.height * H };
 }
 
-function press(event) {
-  if (!open || event.button) return;
-  round.canvas.setPointerCapture(event.pointerId);
-  last = spot(event);
-  scrape(last, last);
-}
-
 function drag(event) {
   const at = spot(event);
   round.coin.style.transform = `translate(${at.x}px, ${at.y}px)`;
-  if (!last) return;
-  scrape(last, at);
+  if (!open) return;
+  scrape(last || at, at);
   last = at;
 }
 
@@ -148,7 +141,7 @@ export const vgmRasca = {
     dim.className = 'puzzle-dim';
     const box = document.createElement('div');
     box.className = 'vgm-puzzle mine vgm-rasca';
-    box.innerHTML = '<div class="puzzle-head"><img alt="" draggable="false"><b></b><span>Mantén pulsado y arrastra para rascar la plata</span></div>'
+    box.innerHTML = '<div class="puzzle-head"><img alt="" draggable="false"><b></b><span>Pasa el ratón por la plata para rascarla</span></div>'
       + '<div class="puzzle-time"><i></i></div>'
       + '<div class="puzzle-tray rasca-tray"><div class="rasca-card">'
       + `<div class="rasca-top"><b>RASCA Y ESCUCHA</b><ol>${'<li></li>'.repeat(view.of)}</ol></div>`
@@ -158,10 +151,8 @@ export const vgmRasca = {
     box.querySelector('.puzzle-head b').textContent = user ? user.username : '';
     const canvas = box.querySelector('.rasca-silver');
     canvas.addEventListener('mousedown', event => event.preventDefault());
-    canvas.addEventListener('pointerdown', press);
     canvas.addEventListener('pointermove', drag);
-    canvas.addEventListener('pointerup', () => { last = null; });
-    canvas.addEventListener('pointercancel', () => { last = null; });
+    canvas.addEventListener('pointerleave', () => { last = null; });
     const ask = box.querySelector('.rasca-ask');
     const field = ask.querySelector('input');
     ask.addEventListener('submit', (event) => {
