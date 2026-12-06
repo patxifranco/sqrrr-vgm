@@ -414,13 +414,23 @@ function minigameCount(roomCode, lobby, voter) {
   _io.to(roomCode).emit('minigameVotes', minigameTally(lobby, !!lobby.minigameDue));
 }
 
+function nextKind(lobby, crowd) {
+  const kinds = SPECIAL_ROUNDS.filter(name => crowd >= (SPECIAL_CROWD[name] || 1));
+  const played = lobby.playedKinds || [];
+  const fresh = kinds.filter(name => !played.includes(name));
+  const rest = kinds.filter(name => name !== played[played.length - 1]);
+  const pool = fresh.length ? fresh : rest.length ? rest : kinds;
+  const kind = pool[Math.floor(Math.random() * pool.length)];
+  lobby.playedKinds = fresh.length ? [...played, kind] : [kind];
+  return kind;
+}
+
 function queueNext(roomCode, context, from, wait = 0) {
   const { lobbies, getRandomSong } = context;
   const lobby = lobbies[roomCode];
   if (!lobby || !lobby.autoPlayActive || lobby.paused) return;
   const crowd = new Set(Object.values(lobby.players).map(p => p.username)).size;
-  const kinds = SPECIAL_ROUNDS.filter(name => crowd >= (SPECIAL_CROWD[name] || 1));
-  let kind = lobby.minigameDue || Math.random() < SPECIAL_CHANCE ? kinds[Math.floor(Math.random() * kinds.length)] : null;
+  let kind = lobby.minigameDue || Math.random() < SPECIAL_CHANCE ? nextKind(lobby, crowd) : null;
   let song = kind === 'minecraft' ? getRandomSong(lobby.recentSongs, s => s.minecraft) : null;
   if (!song) {
     if (kind === 'minecraft') kind = null;
