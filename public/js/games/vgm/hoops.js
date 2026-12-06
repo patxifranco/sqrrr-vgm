@@ -13,6 +13,10 @@ const LOST = 5;
 const OUT = 500;
 const STEP = 1 / 240;
 const FAINT = 0.35;
+const SWISHES = ['basketball_swish1.mp3', 'basketball_swish2.mp3'];
+const SWISH_LEVEL = 0.9;
+const HIT_MIN = 70, HIT_FULL = 1000, HIT_GAP = 0.07;
+const RIM_TONES = [[420, 0.34, 0.3], [668, 0.3, 0.26], [1010, 0.22, 0.2], [1640, 0.15, 0.13], [2440, 0.1, 0.08]];
 
 const HOOP_X = (RIM_L + RIM_R) / 2;
 const stage = document.getElementById('vgm-stage');
@@ -27,10 +31,67 @@ let origin = null;
 let others = {};
 let owed = 0;
 let balls = [];
+let engine = null;
+let made = 0;
 let swish = SWISH;
 let right = 0;
 let seen = 0;
 let frame = 0;
+
+function wire() {
+  if (engine) return engine;
+  const ctx = new (window.AudioContext || window.webkitAudioContext)();
+  const out = ctx.createGain();
+  out.connect(ctx.destination);
+  const hiss = ctx.createBuffer(1, ctx.sampleRate / 5, ctx.sampleRate);
+  const grain = hiss.getChannelData(0);
+  for (let i = 0; i < grain.length; i++) grain[i] = Math.random() * 2 - 1;
+  const swishes = SWISHES.map(name => fetch(name).then(response => response.arrayBuffer()).then(data => ctx.decodeAudioData(data)).catch(() => null));
+  return (engine = { ctx, out, hiss, swishes });
+}
+
+function sound(source, level, length, tail = source) {
+  const { ctx, out } = engine, now = ctx.currentTime;
+  const gain = ctx.createGain();
+  gain.gain.setValueAtTime(level, now);
+  if (length) gain.gain.exponentialRampToValueAtTime(0.001, now + length);
+  out.gain.value = player.volume;
+  tail.connect(gain);
+  gain.connect(out);
+  source.start(now);
+  if (length) source.stop(now + length);
+}
+
+function tone(from, to, length, level) {
+  const wave = engine.ctx.createOscillator();
+  wave.frequency.setValueAtTime(from, engine.ctx.currentTime);
+  wave.frequency.exponentialRampToValueAtTime(to, engine.ctx.currentTime + length);
+  sound(wave, level, length);
+}
+
+function crack(kind, pitch, length, level) {
+  const noise = engine.ctx.createBufferSource();
+  const filter = engine.ctx.createBiquadFilter();
+  noise.buffer = engine.hiss;
+  filter.type = kind;
+  filter.frequency.value = pitch;
+  noise.connect(filter);
+  sound(noise, level, length, filter);
+}
+
+function hit(ball, rim, speed) {
+  if (!ball.mine || speed < HIT_MIN || ball.age - ball.rang < HIT_GAP) return;
+  const power = clamp(speed / HIT_FULL, 0.12, 1);
+  ball.rang = ball.age;
+  if (rim) {
+    for (const [pitch, length, level] of RIM_TONES) tone(pitch, pitch * 0.992, length, level * power);
+    crack('highpass', 2600, 0.03, 0.2 * power);
+  } else {
+    tone(165, 62, 0.17, 0.6 * power);
+    tone(310, 190, 0.07, 0.2 * power);
+    crack('lowpass', 850, 0.06, 0.35 * power);
+  }
+}
 
 function score(ball) {
   ball.live = false;
@@ -38,6 +99,12 @@ function score(ball) {
   ball.vy *= 0.5;
   swish = 0;
   if (!ball.mine) return;
+  engine.swishes[made++ % SWISHES.length].then((buffer) => {
+    if (!buffer || !round) return;
+    const clip = engine.ctx.createBufferSource();
+    clip.buffer = buffer;
+    sound(clip, SWISH_LEVEL);
+  });
   state = 'wait';
   vgmHoops.send('hoopScore');
 }
@@ -61,11 +128,13 @@ function move(ball, dt) {
     ball.x = x + nx * (RADIUS + PIN);
     ball.y = RIM_Y + ny * (RADIUS + PIN);
     if (into < 0) {
+      hit(ball, true, -into);
       ball.vx -= (1 + BOUNCE) * into * nx;
       ball.vy -= (1 + BOUNCE) * into * ny;
     }
   }
   if (ball.vx > 0 && ball.x + RADIUS > BOARD_X && ball.x < BOARD_X && ball.y > BOARD_TOP && ball.y < BOARD_BOTTOM) {
+    hit(ball, false, ball.vx);
     ball.x = BOARD_X - RADIUS;
     ball.vx *= -BOUNCE;
   }
@@ -388,6 +457,7 @@ function press(event) {
   if (state !== 'aim' || event.button) return;
   mouse = { ...point(event), over: true };
   if (!allowed(mouse)) return;
+  if (engine.ctx.state === 'suspended') engine.ctx.resume();
   round.canvas.setPointerCapture(event.pointerId);
   anchor = held(mouse);
   state = 'pull';
@@ -405,7 +475,7 @@ function release() {
   if (shot.far < PULL_MIN) return vgmHoops.send('hoopBall', null);
   const speed = shot.pull * POWER;
   const thrown = { x: anchor.x, y: anchor.y, vx: shot.x * speed, vy: shot.y * speed, shot: true };
-  balls.push({ ...thrown, turn: 0, age: 0, gone: 0, live: true, mine: true });
+  balls.push({ ...thrown, turn: 0, age: 0, gone: 0, live: true, mine: true, rang: -1 });
   state = 'fly';
   vgmHoops.send('hoopBall', thrown);
 }
@@ -426,6 +496,7 @@ export const vgmHoops = {
   start(view, audio, user) {
     this.stop();
     if (!view) return;
+    wire();
     player = audio;
     const dim = document.createElement('div');
     dim.className = 'puzzle-dim';
