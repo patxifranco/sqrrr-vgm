@@ -52,6 +52,7 @@ function wire() {
 
 function sound(source, level, length, tail = source) {
   const { ctx, out } = engine, now = ctx.currentTime;
+  if (ctx.state !== 'running') return;
   const gain = ctx.createGain();
   gain.gain.setValueAtTime(level, now);
   if (length) gain.gain.exponentialRampToValueAtTime(0.001, now + length);
@@ -80,8 +81,8 @@ function crack(kind, pitch, length, level) {
 }
 
 function hit(ball, rim, speed) {
-  if (!ball.mine || speed < HIT_MIN || ball.age - ball.rang < HIT_GAP) return;
-  const power = clamp(speed / HIT_FULL, 0.12, 1);
+  if (speed < HIT_MIN || ball.age - ball.rang < HIT_GAP) return;
+  const power = clamp(speed / HIT_FULL, 0.12, 1) * (ball.mine ? 1 : FAINT);
   ball.rang = ball.age;
   if (rim) {
     for (const [pitch, length, level] of RIM_TONES) tone(pitch, pitch * 0.992, length, level * power);
@@ -98,13 +99,13 @@ function score(ball) {
   ball.vx *= 0.3;
   ball.vy *= 0.5;
   swish = 0;
-  if (!ball.mine) return;
   engine.swishes[made++ % SWISHES.length].then((buffer) => {
     if (!buffer || !round) return;
     const clip = engine.ctx.createBufferSource();
     clip.buffer = buffer;
-    sound(clip, SWISH_LEVEL);
+    sound(clip, SWISH_LEVEL * (ball.mine ? 1 : FAINT));
   });
+  if (!ball.mine) return;
   state = 'wait';
   vgmHoops.send('hoopScore');
 }
@@ -573,7 +574,7 @@ export const vgmHoops = {
     if (!round) return;
     const other = others[username] || (others[username] = {});
     other.hold = gone || shot ? null : { x, y };
-    if (shot) balls.push({ x, y, vx, vy, turn: 0, age: 0, gone: 0, live: true, owner: username });
+    if (shot) balls.push({ x, y, vx, vy, turn: 0, age: 0, gone: 0, live: true, owner: username, rang: -1 });
   },
   busy({ username, busy }) {
     if (round) (others[username] || (others[username] = {})).busy = busy;
