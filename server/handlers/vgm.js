@@ -480,10 +480,11 @@ function startAutoPlayCountdown(roomCode, context) {
   const title = song => `<b>${escapeHtml(`${song.game} - ${song.song}`)}</b>`;
   lobby.lastSongs = boards.length ? boards.map(board => board.song) : cast ? [lobby.currentSong, cast.other] : lobby.hoops ? [...new Set(Object.values(lobby.players).map(player => songOf(lobby, player)))] : [lobby.currentSong];
   lobby.songVotes = new Map(lobby.lastSongs.map(song => [song.id, { up: new Set(), down: new Set() }]));
+  const baskets = lobby.hoops ? hoopsList(lobby) : [];
   Object.entries(lobby.players).forEach(([socketId, player]) => {
     const others = boards.filter(board => board.username !== player.username).map(board => `${nameHtml(board.name)} tenía ${title(board.song)}`);
     if (cast) others.push(player.username === cast.who ? `Los demás oían ${title(lobby.currentSong)}` : `${nameHtml(cast.order.find(seat => seat.username === cast.who).name)} oía ${title(cast.other)}`);
-    _io.to(socketId).emit('songReveal', songReveal(lobby, songOf(lobby, player), records, others));
+    _io.to(socketId).emit('songReveal', songReveal(lobby, songOf(lobby, player), records, [...others, ...baskets]));
   });
   for (const song of lobby.lastSongs) addToChatHistory(roomCode, { sender: 'SQRRR', message: `La canción era: ${song.game} - ${song.song}`, type: 'system' });
   afterReveal(roomCode, context);
@@ -595,6 +596,11 @@ const hoopsView = (lobby, username) => {
   const shot = lobby.hoops[username] || {};
   return { time: HOOPS_TIME, left: Math.max(0, lobby.roundStartTime + HOOPS_TIME - Date.now()), right: shot.right || 0, token: shot.live ? shot.token : null, at: shot.live ? Date.now() - shot.at : 0 };
 };
+const hoopsList = lobby => Object.values(lobby.players).filter((player, i, all) => player.username && all.findIndex(other => other.username === player.username) === i).map((player) => {
+  const { log = [], right: got = 0 } = hoopsShot(lobby, player) || {};
+  const songs = log.map(({ song, right }) => `<span style="color:${right ? '#1a8a1a' : '#888'}">${right ? '&#x2714;' : '&#x2718;'} ${escapeHtml(`${song.game} - ${song.song}`)}</span>`);
+  return `${nameHtml(player.name)}: ${log.length} ${log.length === 1 ? 'canasta' : 'canastas'}, ${got} ${got === 1 ? 'adivinada' : 'adivinadas'}${songs.length ? `<br>${songs.join('<br>')}` : ''}`;
+});
 const songOf = (lobby, player) => (puzzleBoard(lobby, player) || {}).song || impostorSong(lobby, player) || (hoopsShot(lobby, player) || {}).song || lobby.currentSong;
 const sitsOut = (lobby, player) => (!!lobby.scratch && lobby.scratch.dj === player.username) || (!!lobby.puzzle && !puzzleBoard(lobby, player)) || !!lobby.bomb || !!lobby.impostor || !!lobby.hoops;
 
@@ -811,6 +817,7 @@ function bombEnd(roomCode, context, bomb) {
 
 function hoopsDone(socket, room, username, shot, time, saveSongs) {
   shot.live = false;
+  shot.log[shot.log.length - 1].right = time !== null;
   bombHeard(shot.song, time, saveSongs);
   socket.to(room).emit('hoopBusy', { username, busy: false });
   socket.emit('hoopDone', { right: time !== null, game: shot.song.game, song: shot.song.song, time });
@@ -1085,7 +1092,8 @@ function setupHandlers(io, socket, context) {
     const song = context.getRandomSong(lobby.recentSongs, one => !one.minecraft) || lobby.currentSong;
     lobby.recentSongs.push(song.file);
     while (lobby.recentSongs.length > 200) lobby.recentSongs.shift();
-    const shot = lobby.hoops[player.username] = { right: 0, ...hoopsShot(lobby, player), song, token: context.generateAudioToken(song.file), at: Date.now(), live: true };
+    const shot = lobby.hoops[player.username] = { right: 0, log: [], ...hoopsShot(lobby, player), song, token: context.generateAudioToken(song.file), at: Date.now(), live: true };
+    shot.log.push({ song, right: false });
     gameInfo.fetchInfo(song.game, song.aliases);
     socket.emit('hoopSong', { token: shot.token, at: 0 });
     socket.to(getCurrentRoom()).emit('hoopBusy', { username: player.username, busy: true });
