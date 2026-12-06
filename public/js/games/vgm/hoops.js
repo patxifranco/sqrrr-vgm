@@ -3,7 +3,7 @@ const FLOOR = 468;
 const RADIUS = 24;
 const RIM_L = 866, RIM_R = 970, RIM_Y = 190, PIN = 6;
 const BOARD_X = 984, BOARD_TOP = 62, BOARD_BOTTOM = 226;
-const ZONE = 480;
+const ZONE = 620;
 const GRAVITY = 1700, POWER = 8, PULL = 200, PULL_MIN = 14;
 const BOUNCE = 0.58;
 const DOTS = 9, DOT_GAP = 0.045;
@@ -16,7 +16,6 @@ const FAINT = 0.35;
 
 const HOOP_X = (RIM_L + RIM_R) / 2;
 const stage = document.getElementById('vgm-stage');
-const input = document.getElementById('guess-input');
 const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
 let round = null;
 let player = null;
@@ -435,7 +434,7 @@ export const vgmHoops = {
     box.innerHTML = '<div class="puzzle-head"><img alt="" draggable="false"><b></b><span>Arrastra el balón hacia atrás y suelta para tirar</span></div>'
       + '<div class="puzzle-time"><i></i></div>'
       + `<div class="puzzle-tray hoops-court"><canvas width="${W}" height="${H}"></canvas>`
-      + '<div class="hoops-ask" hidden><em><i></i><i></i><i></i><i></i><i></i></em><b>¿Qué juego es?</b><button type="button">Saltar</button></div>'
+      + '<form class="hoops-ask" hidden><em><i></i><i></i><i></i><i></i><i></i></em><input type="text" maxlength="100" placeholder="¿Qué juego es?" autocomplete="off" spellcheck="false"><button type="button">Saltar</button><div class="hint-frame" hidden></div></form>'
       + '<div class="hoops-flash" hidden></div></div>';
     box.querySelector('.puzzle-head img').src = (user && user.profilePicture) || 'profiles/default.svg';
     box.querySelector('.puzzle-head b').textContent = user ? user.username : '';
@@ -452,12 +451,19 @@ export const vgmHoops = {
     const skip = box.querySelector('button');
     skip.addEventListener('mousedown', event => event.preventDefault());
     skip.addEventListener('click', () => this.send('hoopSkip'));
+    const ask = box.querySelector('.hoops-ask');
+    const field = ask.querySelector('input');
+    ask.addEventListener('submit', (event) => {
+      event.preventDefault();
+      if (field.value.trim()) this.send('hoopGuess', field.value);
+      field.value = '';
+    });
     stage.append(dim, box);
     const tray = box.querySelector('.hoops-court');
     origin = { x: box.offsetLeft + tray.offsetLeft + tray.clientLeft, y: box.offsetTop + tray.offsetTop + tray.clientTop };
     others = {};
     owed = 0;
-    round = { box, dim, canvas, ask: box.querySelector('.hoops-ask'), flash: box.querySelector('.hoops-flash') };
+    round = { box, dim, canvas, ask, field, hint: ask.querySelector('.hint-frame'), flash: box.querySelector('.hoops-flash') };
     pen = canvas.getContext('2d');
     state = 'aim';
     mouse = null;
@@ -472,10 +478,25 @@ export const vgmHoops = {
     if (!round) return;
     state = 'song';
     round.ask.hidden = false;
+    round.hint.hidden = true;
+    round.field.value = '';
     player.src = `/audio-stream/${token}`;
     player.currentTime = at / 1000;
     player.play().catch(() => {});
-    if (!document.activeElement?.closest('.va-mini')) input.focus();
+    if (!document.activeElement?.closest('.va-mini')) round.field.focus();
+  },
+  miss(hint) {
+    if (!round) return;
+    round.hint.hidden = !hint;
+    round.hint.replaceChildren(...[...(hint || '')].map((letter) => {
+      const cell = document.createElement(letter === ' ' ? 'i' : 'span');
+      cell.className = letter === ' ' ? 'hint-gap' : letter === '*' ? 'hint-cell miss' : 'hint-cell';
+      if (letter !== ' ') cell.textContent = letter;
+      return cell;
+    }));
+    round.ask.classList.remove('no');
+    void round.ask.offsetWidth;
+    round.ask.classList.add('no');
   },
   ball({ username, gone, shot, x, y, vx, vy }) {
     if (!round) return;
@@ -490,6 +511,7 @@ export const vgmHoops = {
     if (!round) return;
     state = 'aim';
     round.ask.hidden = true;
+    round.field.blur();
     player.pause();
     player.removeAttribute('src');
     player.load();
@@ -503,6 +525,7 @@ export const vgmHoops = {
     box.classList.add('out');
     dim.classList.add('out');
     setTimeout(() => { box.remove(); dim.remove(); }, OUT);
+    if (box.contains(document.activeElement) || document.activeElement === document.body) document.getElementById('guess-input').focus();
     round = null;
   }
 };

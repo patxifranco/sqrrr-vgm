@@ -231,7 +231,7 @@ const BOMB_GRACE = 5000;
 const BOMB_POINTS = 10;
 const BOMB_BLASTS = 4;
 const BOMB_SHOW = 120000;
-const HOOPS_TIME = 60000;
+const HOOPS_TIME = 90000;
 const HOOPS_POINTS = 1;
 const IMPOSTOR_TIMES = { words: 45000, vote: 75000, done: 8000 };
 const IMPOSTOR_CAUGHT = 3;
@@ -1099,6 +1099,25 @@ function setupHandlers(io, socket, context) {
     socket.to(room).emit('hoopBall', ball ? { username: player.username, x: +ball.x || 0, y: +ball.y || 0, vx: +ball.vx || 0, vy: +ball.vy || 0, shot: !!ball.shot } : { username: player.username, gone: true });
   });
 
+  socket.on('hoopGuess', (guess) => {
+    const room = getCurrentRoom();
+    const lobby = lobbies[room];
+    const player = lobby && lobby.players[socket.id];
+    const shot = lobby && lobby.roundActive && hoopsShot(lobby, player);
+    if (!shot || !shot.live || typeof guess !== 'string') return;
+    const song = shot.song;
+    guess = guess.slice(0, 100);
+    if (!matchesSong(guess, song)) {
+      const close = Math.max(...[song.game, ...(song.aliases || [])].map(name => getCloseGuessPercentage(guess, name)));
+      return socket.emit('hoopMiss', { hint: close > 0 ? closeHint(guess, song.game) : null });
+    }
+    player.score += HOOPS_POINTS;
+    player.roundPoints += HOOPS_POINTS;
+    shot.right++;
+    hoopsDone(socket, room, player.username, shot, roundClock(Date.now() - shot.at) / 1000, context.saveSongs);
+    io.to(room).emit('playerList', getPlayerList(lobbies, room));
+  });
+
   socket.on('hoopSkip', () => {
     const lobby = lobbies[getCurrentRoom()];
     const player = lobby && lobby.players[socket.id];
@@ -1422,23 +1441,8 @@ function setupHandlers(io, socket, context) {
     }
 
     if (lobby.hoops) {
-      const shot = hoopsShot(lobby, player);
-      const song = shot && shot.live ? shot.song : null;
-      if (song && matchesSong(guess, song)) {
-        player.score += HOOPS_POINTS;
-        player.roundPoints += HOOPS_POINTS;
-        shot.right++;
-        hoopsDone(socket, currentRoom, player.username, shot, roundClock(Date.now() - shot.at) / 1000, context.saveSongs);
-        return io.to(currentRoom).emit('playerList', getPlayerList(lobbies, currentRoom));
-      }
-      const close = song ? Math.max(...[song.game, ...(song.aliases || [])].map(name => getCloseGuessPercentage(guess, name))) : 0;
-      if (close > 0) {
-        socket.emit('gameChatMessage', chatPayload(player, guess));
-        return socket.emit('closeGuess', { guess, type: 'game', percentage: close, hint: closeHint(guess, song.game) });
-      }
       addToChatHistory(currentRoom, { sender: player.name, message: guess, type: 'chat' });
       io.to(currentRoom).emit('gameChatMessage', chatPayload(player, guess));
-      if (song) socket.emit('guessResult', { correct: false, type: 'game' });
       return;
     }
 

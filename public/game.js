@@ -67,7 +67,7 @@ audioManager.preload('scratch', 'al_reves.mp3');
 audioManager.preload('puzzle', 'al_reves.mp3');
 audioManager.preload('bomb', 'bomb_minigame.mp3');
 audioManager.preload('secret', 'al_reves.mp3');
-audioManager.preload('hoops', 'al_reves.mp3');
+audioManager.preload('hoops', 'basketball_popup.mp3');
 for (const step of [1, 2, 3, 4, 5, 6, 'all']) audioManager.preload(`supersonic${step}`, `supersonic_${step}.mp3`);
 audioManager.preload('empezar', christmas ? 'christmas/start.mp3' : 'empezar.mp3');
 
@@ -1169,6 +1169,10 @@ vgmHoops.send = (name, data) => socketManager.emit(name, data);
 vgmHoops.pointers = () => hands ? hands.others() : [];
 socketManager.on('hoopBall', ball => vgmHoops.ball(ball));
 socketManager.on('hoopBusy', who => vgmHoops.busy(who));
+socketManager.on('hoopMiss', ({ hint }) => {
+  vgmHoops.miss(hint);
+  if (hint) audioManager.play('close', { volume: 0.8 });
+});
 socketManager.on('hoopSong', view => vgmHoops.song(view));
 socketManager.on('hoopDone', (result) => {
   vgmHoops.done(result);

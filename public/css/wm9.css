@@ -1566,11 +1566,14 @@
 
 .hoops-ask {
   position: absolute;
-  left: 70px;
+  left: 40px;
   top: 150px;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 18px;
+  gap: 14px 18px;
+  width: 590px;
+  box-sizing: border-box;
   padding: 14px 20px 14px 22px;
   color: #ffffff;
   white-space: nowrap;
@@ -1596,7 +1599,7 @@
   height: 34px;
 }
 
-.hoops-ask i {
+.hoops-ask em i {
   width: 6px;
   height: 100%;
   border-radius: 2px 2px 0 0;
@@ -1605,25 +1608,48 @@
   animation: hoops-bars 0.5s ease-in-out infinite alternate;
 }
 
-.hoops-ask i:nth-child(2) { animation-duration: 0.36s; }
-.hoops-ask i:nth-child(3) { animation-duration: 0.62s; }
-.hoops-ask i:nth-child(4) { animation-duration: 0.42s; }
-.hoops-ask i:nth-child(5) { animation-duration: 0.55s; }
+.hoops-ask em i:nth-child(2) { animation-duration: 0.36s; }
+.hoops-ask em i:nth-child(3) { animation-duration: 0.62s; }
+.hoops-ask em i:nth-child(4) { animation-duration: 0.42s; }
+.hoops-ask em i:nth-child(5) { animation-duration: 0.55s; }
 
 @keyframes hoops-bars {
   from { transform: scaleY(0.2); }
   to { transform: scaleY(1); }
 }
 
-.hoops-ask b {
-  font-size: 26px;
-  letter-spacing: 0.5px;
-  text-shadow: 0 1px 2px rgba(4, 8, 30, 0.8);
+.hoops-ask input {
+  flex: 1;
+  min-width: 320px;
+  height: 42px;
+  margin: 0;
+  padding: 0 12px;
+  box-sizing: border-box;
+  font: bold 22px Tahoma, 'Segoe UI', sans-serif;
+  color: #1d2a6b;
+  background: #ffffff;
+  border: 1px solid #4660b8;
+  border-radius: 0;
+  box-shadow: inset 0 2px 3px rgba(22, 40, 122, 0.25), 0 1px 0 rgba(255, 255, 255, 0.4);
+  outline: none;
+}
+
+.hoops-ask.no input {
+  animation: shake 0.2s ease-in-out 2;
+}
+
+.hoops-ask .hint-frame {
+  flex: none;
+  margin: 0;
+}
+
+.hoops-ask .hint-frame[hidden] {
+  display: none;
 }
 
 .hoops-ask button {
   height: 42px;
-  margin: 0 0 0 10px;
+  margin: 0;
   padding: 0 24px;
   font: bold 16px Tahoma, 'Segoe UI', sans-serif;
   color: #182b3c;
@@ -1644,7 +1670,7 @@
 
 .hoops-flash {
   position: absolute;
-  left: 76px;
+  left: 46px;
   top: 96px;
   font-size: 24px;
   font-weight: bold;
