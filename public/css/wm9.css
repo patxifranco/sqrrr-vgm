@@ -472,6 +472,7 @@
 }
 
 #vgm-stage:has(> .vgm-speaker:not(.out)) #vgm-cursors .tl-cursor:not(.me) {
+  --h: 22px;
   opacity: 0.3;
 }
 
@@ -962,6 +963,17 @@
   animation: bomb-rock 0.5s ease-in-out infinite alternate;
 }
 
+.bomb-ico svg,
+.vgm-bomb svg {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  animation: none;
+}
+
 .speaker-pop .bomb-ico img {
   width: 132px;
   height: 132px;
@@ -971,8 +983,8 @@
 
 .bomb-ico em {
   position: absolute;
-  left: 93px;
-  top: -12px;
+  left: 121px;
+  top: -11px;
   width: 44px;
   height: 44px;
   background: radial-gradient(circle, #ffffff 0, #fff0be 16%, rgba(255, 170, 60, 0.6) 38%, rgba(255, 120, 20, 0) 68%);
@@ -1262,13 +1274,6 @@
   animation: puzzle-in 0.3s cubic-bezier(0.2, 1.4, 0.4, 1) both;
 }
 
-.imp-banner.spy {
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.28), rgba(255, 255, 255, 0.04) 48%, rgba(255, 255, 255, 0) 50%) padding-box,
-    linear-gradient(180deg, #b8382c, #5c0f0b) padding-box,
-    linear-gradient(180deg, #f6f8fd, #9aa6c4 50%, #5d6a8c) border-box;
-}
-
 .imp-banner.gone,
 .imp-desk.gone {
   animation: puzzle-out 0.5s ease-in both;
@@ -1294,10 +1299,6 @@
   font-size: 16px;
   line-height: 22px;
   color: #cfdefd;
-}
-
-.imp-banner.spy span {
-  color: #ffdcd5;
 }
 
 .imp-seat {

@@ -206,23 +206,24 @@ const discord = require('../discord');
 const { coverThumb, reverseClip } = require('./vgmadd');
 const covers = require('../mccovers');
 const SPECIAL_CHANCE = 0.2;
-const SPECIAL_ROUNDS = ['backwards', 'speaker', 'minecraft', 'scratch', 'puzzle', 'bomb', 'impostor', 'secret'];
-const SPECIAL_CROWD = { scratch: 2, bomb: 2, impostor: 3, secret: 3 };
+const SPECIAL_ROUNDS = ['backwards', 'speaker', 'minecraft', 'scratch', 'puzzle', 'bomb', 'secret'];
+const SPECIAL_CROWD = { scratch: 2, bomb: 2, secret: 3 };
 const SPEAKER_LISTEN = 15000;
 const SPEAKER_ANSWER = 12000;
 const SCRATCH_TIME = 30000;
 const SCRATCH_POINTS = [[10000, 3], [20000, 2], [Infinity, 1]];
-const PUZZLE_PIECES = 6;
+const PUZZLE_PIECES = 5;
 const PUZZLE_PIECE = 2;
 const PUZZLE_GAP = 1;
-const PUZZLE_TIME = 75000;
+const PUZZLE_TIME = 60000;
 const PUZZLE_HOLD = 1000;
 const PUZZLE_TAIL = 6000;
 const PUZZLE_POINTS = 3;
 const PUZZLE_GRACE = 5000;
-const BOMB_FLOOR = 5000;
-const BOMB_MEAN = 18000;
-const BOMB_CAP = 60000;
+const PUZZLE_TURN = (PUZZLE_PIECES * PUZZLE_PIECE + PUZZLE_GAP) * 1000;
+const BOMB_FUSE = [20000, 35000];
+const BOMB_FLOOR = 4000;
+const BOMB_FLOOR_STEP = 1000;
 const BOMB_PASS = 1500;
 const BOMB_BOOM = 3500;
 const BOMB_END = 3000;
@@ -447,7 +448,7 @@ function queueNext(roomCode, context, from, wait = 0) {
   const ready = kind === 'backwards' ? reverseClip(song.file, 20) : Promise.resolve(null);
   ready.then(reversed => setTimeout(() => {
     if (!live()) return;
-    lobby.upNext = { song, reversed, speaker: kind === 'speaker', dj: dj && dj.username, puzzle: kind === 'puzzle', bomb: kind === 'bomb', impostor: kind === 'impostor' || kind === 'secret' ? kind : null };
+    lobby.upNext = { song, reversed, speaker: kind === 'speaker', dj: dj && dj.username, puzzle: kind === 'puzzle', bomb: kind === 'bomb', impostor: kind === 'secret' };
     _io.to(roomCode).emit('roundIntro', { kind, duration: ROUND_INTRO, dj: dj && dj.username });
     setTimeout(load, ROUND_INTRO);
   }, wait), load);
@@ -473,7 +474,7 @@ function startAutoPlayCountdown(roomCode, context) {
   if (!lobby || !lobby.autoPlayActive) return;
 
   const boards = lobby.puzzle ? lobby.puzzle.boards : [];
-  const cast = lobby.impostor && lobby.impostor.other ? lobby.impostor : null;
+  const cast = lobby.impostor;
   const title = song => `<b>${escapeHtml(`${song.game} - ${song.song}`)}</b>`;
   lobby.lastSongs = boards.length ? boards.map(board => board.song) : cast ? [lobby.currentSong, cast.other] : [lobby.currentSong];
   lobby.songVotes = new Map(lobby.lastSongs.map(song => [song.id, { up: new Set(), down: new Set() }]));
@@ -573,7 +574,7 @@ function newPuzzle(lobby, song, { getRandomSong, generateAudioToken }) {
     const cut = Array.from({ length: PUZZLE_PIECES }, (_, k) => [Math.random(), k]).sort((a, b) => a[0] - b[0]).map(pair => pair[1]);
     return { username: player.username, name: player.name, avatar: player.profilePicture, song: mine, token: generateAudioToken(mine.file), cut, scatter: cut.map(() => [Math.random(), Math.random(), Math.random()]), slots: cut.map(() => null), solved: false };
   });
-  return { boards, piece: PUZZLE_PIECE, gap: PUZZLE_GAP, time: PUZZLE_TIME, answer: boards.length * (PUZZLE_PIECES * PUZZLE_PIECE + PUZZLE_GAP) * 1000 + PUZZLE_TAIL, done: false, answerAt: null };
+  return { boards, piece: PUZZLE_PIECE, gap: PUZZLE_GAP, time: PUZZLE_TIME, answer: boards.length * PUZZLE_TURN + PUZZLE_TAIL, done: false, answerAt: null };
 }
 
 const puzzleView = (puzzle, elapsed) => ({
@@ -657,7 +658,12 @@ function closePuzzle(roomCode, context, board) {
   }, PUZZLE_HOLD);
 }
 
-const bombFuse = () => BOMB_FLOOR + Math.min(BOMB_CAP - BOMB_FLOOR, -Math.log(1 - Math.random()) * BOMB_MEAN);
+const bombFuse = () => ({ left: BOMB_FUSE[0] + Math.random() * (BOMB_FUSE[1] - BOMB_FUSE[0]), floor: BOMB_FLOOR });
+const bombSpare = bomb => {
+  if (bomb.left >= bomb.floor) return;
+  bomb.left = bomb.floor;
+  bomb.floor -= BOMB_FLOOR_STEP;
+};
 const bombAlive = bomb => bomb.order.filter(seat => !bomb.out.includes(seat.username));
 const bombLive = (roomCode, context, bomb) => {
   const lobby = context.lobbies[roomCode];
@@ -671,7 +677,7 @@ const seated = lobby => Object.values(lobby.players)
 function newBomb(lobby) {
   const order = seated(lobby).map(seat => [Math.random(), seat]).sort((a, b) => a[0] - b[0]).map(pair => pair[1]);
   if (order.length < 2) return null;
-  return { order, out: [], holder: order[0].username, left: bombFuse(), litAt: null, songAt: null, dueAt: 0, timer: null, song: null, token: null, gone: false, done: false };
+  return { order, out: [], holder: order[0].username, ...bombFuse(), litAt: null, songAt: null, dueAt: 0, timer: null, song: null, token: null, gone: false, done: false };
 }
 
 const bombView = bomb => ({
@@ -682,7 +688,8 @@ const bombView = bomb => ({
   gone: bomb.gone || bomb.done,
   wait: bomb.litAt ? 0 : Math.max(0, bomb.dueAt - Date.now()),
   at: bomb.litAt ? Date.now() - bomb.songAt : 0,
-  left: Math.max(0, bomb.left - (bomb.litAt ? Date.now() - bomb.litAt : 0))
+  left: Math.max(0, bomb.left - (bomb.litAt ? Date.now() - bomb.litAt : 0)),
+  full: BOMB_FUSE[1]
 });
 
 function bombNext(bomb, username) {
@@ -739,7 +746,7 @@ function bombPass(roomCode, context, bomb, player) {
   if (sonicType) lobby.sonicCount = (lobby.sonicCount || 0) + 1;
   bombDouse(bomb);
   bombHeard(song, time, context.saveSongs);
-  bomb.left = Math.max(bomb.left, BOMB_FLOOR);
+  bombSpare(bomb);
   bomb.holder = bombNext(bomb, player.username).username;
   _io.to(roomCode).emit('bombPass', { username: player.username, name: player.name, game: song.game, time, sonicType, sonicStep: sonicType ? Math.min(lobby.sonicCount, 6) : null });
   bombServe(roomCode, context, bomb);
@@ -758,7 +765,7 @@ function bombBlow(roomCode, context, bomb) {
     if (!bombLive(roomCode, context, bomb)) return;
     const alive = bombAlive(bomb);
     if (alive.length < 2) return bombEnd(roomCode, context, bomb);
-    Object.assign(bomb, { gone: false, left: bombFuse(), holder: bombNext(bomb, seat.username).username });
+    Object.assign(bomb, { gone: false, ...bombFuse(), holder: bombNext(bomb, seat.username).username });
     bombServe(roomCode, context, bomb);
   }, BOMB_BOOM);
 }
@@ -771,7 +778,7 @@ function bombLeft(roomCode, context, bomb, username) {
   if (bombAlive(bomb).length < 2) return bombEnd(roomCode, context, bomb);
   if (bomb.gone || bomb.holder !== username) return;
   bombDouse(bomb);
-  bomb.left = Math.max(bomb.left, BOMB_FLOOR);
+  bombSpare(bomb);
   bomb.holder = bombNext(bomb, username).username;
   bombServe(roomCode, context, bomb);
 }
@@ -803,21 +810,20 @@ function spoils(text, song) {
   return matchesSong(text, song) || part || names.some(name => ` ${said} `.includes(` ${name} `) || getCloseGuessPercentage(said, name) >= IMPOSTOR_NEAR);
 }
 
-function newImpostor(lobby, song, secret, { getRandomSong, generateAudioToken }) {
+function newImpostor(lobby, song, { getRandomSong, generateAudioToken }) {
   const order = seated(lobby);
-  const other = secret ? getRandomSong(lobby.recentSongs, one => !one.minecraft && one.game !== song.game) : null;
-  if (order.length < SPECIAL_CROWD.impostor || (secret && !other)) return null;
-  if (other) lobby.recentSongs.push(other.file);
-  return { secret, order, who: order[Math.floor(Math.random() * order.length)].username, other, otherToken: other && generateAudioToken(other.file), words: {}, votes: {}, away: {}, phase: 'words', dueAt: 0, timer: null, result: null };
+  const other = getRandomSong(lobby.recentSongs, one => !one.minecraft && one.game !== song.game);
+  if (order.length < SPECIAL_CROWD.secret || !other) return null;
+  lobby.recentSongs.push(other.file);
+  return { order, who: order[Math.floor(Math.random() * order.length)].username, other, otherToken: generateAudioToken(other.file), words: {}, votes: {}, away: {}, phase: 'words', dueAt: 0, timer: null, result: null };
 }
 
 function impostorView(lobby, username) {
   const round = lobby.impostor;
   const mine = round.who === username;
   return {
-    secret: round.secret,
     order: round.order,
-    role: !round.order.some(seat => seat.username === username) ? 'watch' : mine && !round.secret ? 'impostor' : 'crew',
+    role: !round.order.some(seat => seat.username === username) ? 'watch' : 'crew',
     token: mine ? round.otherToken : lobby.currentAudioToken,
     phase: round.phase,
     time: IMPOSTOR_TIMES[round.phase],
@@ -914,7 +920,7 @@ function beginRound(roomCode, context, song, reversed, speaker, dj, puzzle, bomb
   if (lobby.scratch) lobby.lastDj = dj;
   lobby.puzzle = puzzle ? newPuzzle(lobby, song, context) : null;
   lobby.bomb = bomb ? newBomb(lobby) : null;
-  lobby.impostor = impostor ? newImpostor(lobby, song, impostor === 'secret', context) : null;
+  lobby.impostor = impostor ? newImpostor(lobby, song, context) : null;
   if (lobby.minigameDue && (reversed || speaker || lobby.scratch || lobby.puzzle || lobby.bomb || lobby.impostor || song.minecraft)) {
     lobby.minigameDue = false;
     _io.to(roomCode).emit('minigameVotes', minigameTally(lobby));
@@ -1384,7 +1390,8 @@ function setupHandlers(io, socket, context) {
     if (!building && Date.now() - lobby.roundStartTime < listening) return;
     if (lobby.scratch && lobby.scratch.dj === player.username) return;
     const got = player.got || (player.got = []);
-    const open = building ? [] : songs.filter(one => !got.includes(one.id));
+    const turn = answering ? Math.min(songs.length - 1, Math.floor((Date.now() - lobby.puzzle.answerAt) / PUZZLE_TURN)) : 0;
+    const open = building ? [] : songs.filter((one, i) => !got.includes(one.id) && (!answering || i === turn || lobby.puzzle.boards[i].username === player.username));
     const song = open.find(one => matchesSong(guess, one));
     if (!song && songs.some(one => matchesSong(guess, one))) return socket.emit('gameChatMessage', chatPayload(player, guess));
     const timeSinceStart = roundClock(Date.now() - lobby.roundStartTime - listening);

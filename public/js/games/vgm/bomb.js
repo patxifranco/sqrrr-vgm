@@ -3,10 +3,11 @@ const SEAT_W = 220, SEAT_H = 268;
 const ROW_X = 60, ROW_W = 1800, ROW_Y = 380, GAP = 24;
 const BOMB = 150;
 const PERCH = 46;
-const TIP_X = 56, TIP_Y = -63;
+const FUSE = 'M98,33 C103,19 115,27 120,14 S134,-3 143,5 S151,22 162,12';
+const ASH = 2.5;
 const FLY = 650, FLY_AFTER = 250, ARC = 70, ARC_FAR = 0.05;
 const DROP = 420, DROP_FROM = 460;
-const RUSH = 30000, RUSH_RATE = 2.2;
+const RUSH_RATE = 2.2;
 const FLASH = 150;
 const SHRINK = 500;
 const QUAKE = 520;
@@ -30,6 +31,8 @@ let pose = null;
 let move = null;
 let lit = null;
 let left = 0;
+let full = 1;
+let fuse = null;
 let loops = null;
 let sparks = [];
 let puffs = [];
@@ -81,7 +84,7 @@ function hum(on) {
 }
 
 function rush(now) {
-  return 1 - clamp((left - (lit === null ? 0 : now - lit)) / RUSH, 0, 1);
+  return 1 - clamp((left - (lit === null ? 0 : now - lit)) / full, 0, 1);
 }
 
 function after(wait, run) {
@@ -139,8 +142,10 @@ function arm() {
   if (bomb) return;
   bomb = document.createElement('div');
   bomb.className = 'vgm-bomb';
-  bomb.innerHTML = '<i></i><img src="wmp/bomb.svg" alt="" draggable="false">';
+  bomb.innerHTML = `<i></i><svg viewBox="0 0 150 150"><mask id="bomb-burn" maskUnits="userSpaceOnUse" x="80" y="-30" width="110" height="80"><path d="${FUSE}" fill="none" stroke="#fff" stroke-width="8"/></mask><g mask="url(#bomb-burn)"><path d="${FUSE}" fill="none" stroke="#5d4a26" stroke-width="6.4" stroke-linecap="round"/><path d="${FUSE}" fill="none" stroke="#dccb9f" stroke-width="4.2" stroke-linecap="round"/><path d="${FUSE}" fill="none" stroke="#a68c58" stroke-width="4.2" stroke-dasharray="2.2 3.4"/></g><path d="${FUSE}" fill="none" stroke="#2b2114" stroke-width="4.4"/></svg><img src="wmp/bomb.svg" alt="" draggable="false">`;
   stage.appendChild(bomb);
+  const [burn, ash] = bomb.querySelectorAll('mask path, svg > path');
+  fuse = { burn, ash, length: ash.getTotalLength(), shown: 0 };
 }
 
 function disarm() {
@@ -162,6 +167,7 @@ function cue(view) {
   const mine = ++cued;
   quiet();
   left = view.left;
+  full = view.full;
   hum(true);
   player.loop = true;
   player.src = `/audio-stream/${view.token}`;
@@ -194,7 +200,8 @@ function land(view, fresh) {
 function tip() {
   const size = BOMB * round.scale / 150;
   const angle = pose.turn * Math.PI / 180;
-  const x = TIP_X * size, y = TIP_Y * size;
+  const end = fuse.ash.getPointAtLength(fuse.shown);
+  const x = (end.x - 75) * size, y = (end.y - 75) * size;
   return { x: pose.x + x * Math.cos(angle) - y * Math.sin(angle), y: pose.y + x * Math.sin(angle) + y * Math.cos(angle) };
 }
 
@@ -300,6 +307,9 @@ function tick() {
   const heat = bomb ? rush(now) : 0;
   for (const loop of loops || []) loop.source.playbackRate.value = 1 + (RUSH_RATE - 1) * heat;
   if (bomb && pose) {
+    const ash = Math.min(ASH, fuse.shown = fuse.length * (1 - heat));
+    fuse.burn.setAttribute('stroke-dasharray', `${fuse.shown} ${fuse.length}`);
+    fuse.ash.setAttribute('stroke-dasharray', `0 ${fuse.shown - ash} ${ash} ${fuse.length}`);
     let squash = 1;
     if (move) {
       const t = clamp((now - move.start) / move.time, 0, 1);

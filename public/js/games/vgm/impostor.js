@@ -15,13 +15,10 @@ const seat = username => round && round.seats.find(one => one.username === usern
 
 function headline() {
   const { view, banner } = round;
-  const spy = view.role === 'impostor';
   const who = view.result && seat(view.result.who);
   const [title, note] = view.phase === 'done' ? [view.result.who === me ? 'El impostor eras tú' : `El impostor era ${who ? who.name : '?'}`, view.result.caught ? 'Pillado' : 'Se ha escapado']
     : view.phase === 'vote' ? ['¿Quién es el impostor?', view.role === 'watch' ? 'Están votando' : 'Haz clic en un jugador para votar']
-    : spy ? ['Eres el impostor', 'No oyes la canción. Escribe una palabra y disimula']
-    : ['Describe el juego con una palabra', view.secret ? 'Uno de vosotros oye otra canción' : 'Uno de vosotros no oye la canción'];
-  banner.classList.toggle('spy', spy);
+    : ['Describe el juego con una palabra', 'Uno de vosotros oye otra canción'];
   banner.querySelector('b').textContent = title;
   banner.querySelector('span').textContent = note;
 }

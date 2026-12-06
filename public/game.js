@@ -65,7 +65,6 @@ audioManager.preload('minecraft', 'minecraft_game.mp3');
 audioManager.preload('scratch', 'al_reves.mp3');
 audioManager.preload('puzzle', 'al_reves.mp3');
 audioManager.preload('bomb', 'bomb_minigame.mp3');
-audioManager.preload('impostor', 'al_reves.mp3');
 audioManager.preload('secret', 'al_reves.mp3');
 for (const step of [1, 2, 3, 4, 5, 6, 'all']) audioManager.preload(`supersonic${step}`, `supersonic_${step}.mp3`);
 audioManager.preload('empezar', christmas ? 'christmas/start.mp3' : 'empezar.mp3');
@@ -1059,7 +1058,7 @@ socketManager.on('vgmJoined', ({ roomCode, playerName, roundActive: isRoundActiv
   showScreen('game');
   sendFontSettings();
 
-  if (isRoundActive && (currentAudioToken || impostor)) {
+  if (isRoundActive && currentAudioToken) {
     roundActive = true;
     roundNumber.textContent = currentRoundNum;
 
@@ -1174,7 +1173,7 @@ socketManager.on('impostorResult', ({ time, ...result }) => {
   vgmPlayer.setDuration(time);
   startTimer(time);
 });
-const roundPops = { backwards: document.getElementById('backwards-pop'), speaker: document.getElementById('speaker-pop'), minecraft: document.getElementById('minecraft-pop'), scratch: document.getElementById('scratch-pop'), puzzle: document.getElementById('puzzle-pop'), bomb: document.getElementById('bomb-pop'), impostor: document.getElementById('impostor-pop'), secret: document.getElementById('secret-pop') };
+const roundPops = { backwards: document.getElementById('backwards-pop'), speaker: document.getElementById('speaker-pop'), minecraft: document.getElementById('minecraft-pop'), scratch: document.getElementById('scratch-pop'), puzzle: document.getElementById('puzzle-pop'), bomb: document.getElementById('bomb-pop'), secret: document.getElementById('secret-pop') };
 let roundPopTimer = null;
 socketManager.on('roundIntro', ({ kind, duration = 4000, dj }) => {
   const pop = roundPops[kind];
@@ -1235,7 +1234,7 @@ socketManager.on('roundStart', ({ roundNumber: num, audioToken, duration, record
     voteExtendBtn.style.opacity = '0.5';
   }
 
-  audioPlayer.src = scratch || puzzle || bomb || !audioToken ? '' : `/audio-stream/${audioToken}`;
+  audioPlayer.src = scratch || puzzle || bomb ? '' : `/audio-stream/${audioToken}`;
   audioPlayer.currentTime = 0;
   vgmSpeaker.start(speaker, audioPlayer);
   vgmScratch.start(scratch, `/audio-stream/${audioToken}`, audioPlayer, currentUser && currentUser.username);

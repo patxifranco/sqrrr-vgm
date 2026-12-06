@@ -28,10 +28,6 @@
       <stop offset="1" stop-color="#7b86a3"/>
     </linearGradient>
   </defs>
-  <path d="M98,33 C103,20 114,25 118,13 S128,6 131,12" fill="none" stroke="#5d4a26" stroke-width="6.4" stroke-linecap="round"/>
-  <path d="M98,33 C103,20 114,25 118,13 S128,6 131,12" fill="none" stroke="#dccb9f" stroke-width="4.2" stroke-linecap="round"/>
-  <path d="M98,33 C103,20 114,25 118,13 S128,6 131,12" fill="none" stroke="#a68c58" stroke-width="4.2" stroke-dasharray="2.2 3.4"/>
-  <path d="M127.5,8.6 C129.4,8.4 130.8,9.8 131,12" fill="none" stroke="#2b2114" stroke-width="4.4" stroke-linecap="round"/>
   <circle cx="68" cy="88" r="54" fill="url(#ball)" stroke="#02030a" stroke-width="1.6"/>
   <circle cx="68" cy="88" r="53" fill="url(#bounce)"/>
   <g transform="rotate(28 68 88)">
