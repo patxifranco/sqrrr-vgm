@@ -1,0 +1,467 @@
+const W = 1140, H = 520;
+const FLOOR = 468;
+const RADIUS = 24;
+const RIM_L = 866, RIM_R = 970, RIM_Y = 190, PIN = 6;
+const BOARD_X = 984, BOARD_TOP = 62, BOARD_BOTTOM = 226;
+const ZONE = 480;
+const GRAVITY = 1700, POWER = 8, PULL = 200, PULL_MIN = 14;
+const BOUNCE = 0.58;
+const DOTS = 9, DOT_GAP = 0.045;
+const SWISH = 0.6;
+const FADE = 1.1;
+const LOST = 5;
+const OUT = 500;
+
+const HOOP_X = (RIM_L + RIM_R) / 2;
+const stage = document.getElementById('vgm-stage');
+const input = document.getElementById('guess-input');
+const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
+let round = null;
+let player = null;
+let pen = null;
+let state = 'aim';
+let mouse = null;
+let anchor = null;
+let balls = [];
+let swish = SWISH;
+let right = 0;
+let seen = 0;
+let frame = 0;
+
+function score(ball) {
+  ball.live = false;
+  ball.vx *= 0.3;
+  ball.vy *= 0.5;
+  swish = 0;
+  state = 'wait';
+  vgmHoops.send('hoopScore');
+}
+
+function miss(ball) {
+  if (!ball.live) return;
+  ball.live = false;
+  state = 'aim';
+}
+
+function move(ball, dt) {
+  const before = ball.y;
+  ball.vy += GRAVITY * dt;
+  ball.x += ball.vx * dt;
+  ball.y += ball.vy * dt;
+  ball.turn += ball.vx * dt / RADIUS;
+  for (const x of [RIM_L, RIM_R]) {
+    const dx = ball.x - x, dy = ball.y - RIM_Y, gap = Math.hypot(dx, dy);
+    if (!gap || gap >= RADIUS + PIN) continue;
+    const nx = dx / gap, ny = dy / gap, into = ball.vx * nx + ball.vy * ny;
+    ball.x = x + nx * (RADIUS + PIN);
+    ball.y = RIM_Y + ny * (RADIUS + PIN);
+    if (into < 0) {
+      ball.vx -= (1 + BOUNCE) * into * nx;
+      ball.vy -= (1 + BOUNCE) * into * ny;
+    }
+  }
+  if (ball.vx > 0 && ball.x + RADIUS > BOARD_X && ball.x < BOARD_X && ball.y > BOARD_TOP && ball.y < BOARD_BOTTOM) {
+    ball.x = BOARD_X - RADIUS;
+    ball.vx *= -BOUNCE;
+  }
+  if (ball.vy > 0 && ball.y + RADIUS > FLOOR) {
+    ball.y = FLOOR - RADIUS;
+    ball.vy *= -BOUNCE;
+    ball.vx *= 0.8;
+    miss(ball);
+  }
+  if (ball.live && ball.vy > 0 && before < RIM_Y && ball.y >= RIM_Y && ball.x > RIM_L + PIN && ball.x < RIM_R - PIN) score(ball);
+}
+
+const allowed = at => Math.hypot(at.x - HOOP_X, at.y - RIM_Y) >= ZONE;
+const held = at => ({ x: clamp(at.x, RADIUS, W - RADIUS), y: clamp(at.y, RADIUS, FLOOR - RADIUS) });
+
+function aim() {
+  const dx = anchor.x - mouse.x, dy = anchor.y - mouse.y, far = Math.hypot(dx, dy) || 1;
+  const pull = Math.min(far, PULL);
+  return { pull, far, x: dx / far, y: dy / far };
+}
+
+function point(event) {
+  const rect = round.canvas.getBoundingClientRect();
+  return { x: (event.clientX - rect.left) * W / rect.width, y: (event.clientY - rect.top) * H / rect.height };
+}
+
+function chrome(x0, x1) {
+  const paint = pen.createLinearGradient(x0, 0, x1, 0);
+  [[0, '#55627f'], [0.28, '#f6f8fd'], [0.5, '#c9d2e6'], [0.82, '#6f7b99'], [1, '#465270']].forEach(([stop, colour]) => paint.addColorStop(stop, colour));
+  return paint;
+}
+
+function court(blocked) {
+  const floor = pen.createLinearGradient(0, FLOOR, 0, H);
+  floor.addColorStop(0, '#3d51a4');
+  floor.addColorStop(0.12, '#26357a');
+  floor.addColorStop(1, '#0e1436');
+  pen.fillStyle = floor;
+  pen.fillRect(0, FLOOR, W, H - FLOOR);
+  pen.fillStyle = 'rgba(190, 214, 255, 0.6)';
+  pen.fillRect(0, FLOOR, W, 2);
+
+  pen.save();
+  pen.beginPath();
+  pen.rect(0, 0, W, FLOOR);
+  pen.clip();
+  pen.beginPath();
+  pen.arc(HOOP_X, RIM_Y, ZONE, 0, Math.PI * 2);
+  if (blocked) {
+    pen.fillStyle = 'rgba(255, 70, 50, 0.1)';
+    pen.fill();
+  }
+  pen.setLineDash([14, 10]);
+  pen.lineWidth = 3;
+  pen.strokeStyle = blocked ? 'rgba(255, 110, 92, 0.95)' : 'rgba(157, 180, 242, 0.6)';
+  pen.stroke();
+  pen.restore();
+  pen.font = 'bold 14px Tahoma, sans-serif';
+  pen.fillStyle = 'rgba(157, 180, 242, 0.6)';
+  pen.fillText('Z O N A   D E   T I R O', 26, FLOOR - 16);
+
+  pen.fillStyle = chrome(1074, 1094);
+  pen.strokeStyle = '#333d5c';
+  pen.lineWidth = 1.2;
+  pen.beginPath();
+  pen.roundRect(1074, 118, 20, FLOOR - 118, [8, 8, 0, 0]);
+  pen.fill();
+  pen.stroke();
+  pen.beginPath();
+  pen.roundRect(1054, FLOOR - 12, 60, 12, [6, 6, 0, 0]);
+  pen.fill();
+  pen.stroke();
+  const arm = pen.createLinearGradient(0, 126, 0, 142);
+  [[0, '#f6f8fd'], [0.5, '#9aa6c4'], [1, '#5d6a8c']].forEach(([stop, colour]) => arm.addColorStop(stop, colour));
+  pen.fillStyle = arm;
+  pen.beginPath();
+  pen.rect(BOARD_X + 22, 126, 1076 - BOARD_X - 22, 16);
+  pen.fill();
+  pen.stroke();
+
+  const glass = pen.createLinearGradient(BOARD_X, BOARD_TOP, BOARD_X + 26, BOARD_BOTTOM);
+  glass.addColorStop(0, 'rgba(226, 238, 255, 0.72)');
+  glass.addColorStop(0.5, 'rgba(150, 178, 240, 0.4)');
+  glass.addColorStop(1, 'rgba(96, 124, 214, 0.5)');
+  pen.beginPath();
+  pen.moveTo(BOARD_X, BOARD_TOP + 10);
+  pen.lineTo(BOARD_X + 26, BOARD_TOP - 6);
+  pen.lineTo(BOARD_X + 26, BOARD_BOTTOM - 10);
+  pen.lineTo(BOARD_X, BOARD_BOTTOM + 6);
+  pen.closePath();
+  pen.fillStyle = glass;
+  pen.fill();
+  pen.lineJoin = 'round';
+  pen.lineWidth = 5;
+  pen.strokeStyle = '#55627f';
+  pen.stroke();
+  pen.lineWidth = 3;
+  pen.strokeStyle = '#ffffff';
+  pen.stroke();
+  pen.beginPath();
+  pen.moveTo(BOARD_X + 7, RIM_Y - 58);
+  pen.lineTo(BOARD_X + 19, RIM_Y - 65);
+  pen.lineTo(BOARD_X + 19, RIM_Y - 9);
+  pen.lineTo(BOARD_X + 7, RIM_Y - 2);
+  pen.closePath();
+  pen.lineWidth = 2;
+  pen.strokeStyle = 'rgba(255, 255, 255, 0.9)';
+  pen.stroke();
+
+  pen.fillStyle = '#b8401a';
+  pen.strokeStyle = '#5a2206';
+  pen.lineWidth = 1;
+  pen.beginPath();
+  pen.rect(RIM_R - 2, RIM_Y - 4, BOARD_X - RIM_R + 2, 9);
+  pen.fill();
+  pen.stroke();
+}
+
+function hoop(front) {
+  const t = Math.min(swish, SWISH) / SWISH;
+  const drop = 62 + 18 * Math.sin(Math.PI * t) * (1 - t);
+  const sway = 7 * Math.sin(t * 22) * (1 - t);
+  const from = front ? 0 : Math.PI, strands = 6;
+  const ring = (angle, rx, ry, y, shift) => [HOOP_X + shift + rx * Math.cos(angle), y + ry * Math.sin(angle)];
+  pen.lineWidth = 1.6;
+  pen.strokeStyle = front ? 'rgba(255, 255, 255, 0.9)' : 'rgba(214, 228, 255, 0.4)';
+  pen.beginPath();
+  for (let i = 0; i <= strands; i++) {
+    const angle = from + Math.PI * i / strands, step = Math.PI / strands / 2;
+    for (const side of [-1, 1]) {
+      if ((i === 0 && side < 0) || (i === strands && side > 0)) continue;
+      pen.moveTo(...ring(angle, 50, 11, RIM_Y, 0));
+      pen.lineTo(...ring(angle + side * step, 40, 9, RIM_Y + drop * 0.5, sway * 0.5));
+      pen.lineTo(...ring(angle + side * step * 2, 30, 7, RIM_Y + drop, sway));
+    }
+  }
+  pen.stroke();
+  const paint = pen.createLinearGradient(0, RIM_Y - 12, 0, RIM_Y + 14);
+  paint.addColorStop(0, '#ffb060');
+  paint.addColorStop(0.5, '#f26a1e');
+  paint.addColorStop(1, '#a8380c');
+  pen.lineCap = 'round';
+  pen.beginPath();
+  pen.ellipse(HOOP_X, RIM_Y, 51, 11, 0, from, from + Math.PI);
+  pen.lineWidth = 8;
+  pen.strokeStyle = '#5a2206';
+  pen.stroke();
+  pen.lineWidth = 6;
+  pen.strokeStyle = front ? paint : '#c2521a';
+  pen.stroke();
+  if (!front) return;
+  pen.beginPath();
+  pen.ellipse(HOOP_X, RIM_Y - 1.5, 49, 10, 0, 0.5, Math.PI - 0.9);
+  pen.lineWidth = 1.6;
+  pen.strokeStyle = 'rgba(255, 236, 204, 0.85)';
+  pen.stroke();
+}
+
+function sphere(x, y, turn, alpha) {
+  const lift = clamp((FLOOR - RADIUS - y) / 380, 0, 1);
+  pen.globalAlpha = alpha * 0.4 * (1 - lift * 0.8);
+  pen.fillStyle = '#02030a';
+  pen.beginPath();
+  pen.ellipse(x, FLOOR + 7, RADIUS * (1 - lift * 0.45), 6 * (1 - lift * 0.45), 0, 0, Math.PI * 2);
+  pen.fill();
+  pen.globalAlpha = alpha;
+  pen.save();
+  pen.translate(x, y);
+  const skin = pen.createRadialGradient(-8, -9, 2, 0, 0, RADIUS);
+  skin.addColorStop(0, '#ffc98a');
+  skin.addColorStop(0.42, '#f58a2a');
+  skin.addColorStop(1, '#a8430a');
+  pen.beginPath();
+  pen.arc(0, 0, RADIUS, 0, Math.PI * 2);
+  pen.fillStyle = skin;
+  pen.fill();
+  pen.save();
+  pen.clip();
+  pen.rotate(turn);
+  pen.lineWidth = 2;
+  pen.strokeStyle = '#3c1804';
+  pen.beginPath();
+  pen.moveTo(-RADIUS, 0);
+  pen.lineTo(RADIUS, 0);
+  pen.moveTo(0, -RADIUS);
+  pen.lineTo(0, RADIUS);
+  for (const side of [-1, 1]) {
+    pen.moveTo(side * RADIUS * 0.78, -RADIUS * 0.7);
+    pen.quadraticCurveTo(side * RADIUS * 0.3, 0, side * RADIUS * 0.78, RADIUS * 0.7);
+  }
+  pen.stroke();
+  pen.restore();
+  pen.lineWidth = 1.4;
+  pen.strokeStyle = '#4a1c05';
+  pen.stroke();
+  const gloss = pen.createLinearGradient(0, -RADIUS, 0, -2);
+  gloss.addColorStop(0, 'rgba(255, 255, 255, 0.85)');
+  gloss.addColorStop(1, 'rgba(255, 255, 255, 0)');
+  pen.fillStyle = gloss;
+  pen.beginPath();
+  pen.ellipse(-6, -11, 13, 8, -0.5, 0, Math.PI * 2);
+  pen.fill();
+  pen.restore();
+  pen.globalAlpha = 1;
+}
+
+function cross(at) {
+  const paint = pen.createRadialGradient(at.x - 5, at.y - 6, 1, at.x, at.y, 18);
+  paint.addColorStop(0, '#ffa794');
+  paint.addColorStop(0.45, '#e2331f');
+  paint.addColorStop(1, '#9c1408');
+  pen.beginPath();
+  pen.arc(at.x, at.y, 18, 0, Math.PI * 2);
+  pen.fillStyle = paint;
+  pen.fill();
+  pen.lineWidth = 2;
+  pen.strokeStyle = '#ffffff';
+  pen.stroke();
+  pen.lineCap = 'round';
+  pen.lineWidth = 4.5;
+  pen.beginPath();
+  pen.moveTo(at.x - 7, at.y - 7);
+  pen.lineTo(at.x + 7, at.y + 7);
+  pen.moveTo(at.x + 7, at.y - 7);
+  pen.lineTo(at.x - 7, at.y + 7);
+  pen.stroke();
+  pen.font = 'bold 15px Tahoma, sans-serif';
+  pen.textAlign = 'center';
+  pen.lineWidth = 4;
+  pen.strokeStyle = 'rgba(6, 10, 28, 0.85)';
+  pen.strokeText('Demasiado cerca', at.x, at.y - 30);
+  pen.fillStyle = '#ffffff';
+  pen.fillText('Demasiado cerca', at.x, at.y - 30);
+  pen.textAlign = 'left';
+}
+
+function sling() {
+  const shot = aim();
+  const grip = { x: anchor.x - shot.x * shot.pull, y: anchor.y - shot.y * shot.pull };
+  pen.lineCap = 'round';
+  pen.lineWidth = 4;
+  pen.strokeStyle = 'rgba(190, 214, 255, 0.85)';
+  pen.beginPath();
+  pen.moveTo(anchor.x, anchor.y);
+  pen.lineTo(grip.x, grip.y);
+  pen.stroke();
+  pen.fillStyle = '#ffffff';
+  pen.beginPath();
+  pen.arc(grip.x, grip.y, 5, 0, Math.PI * 2);
+  pen.fill();
+  if (shot.far < PULL_MIN) return;
+  const speed = shot.pull * POWER;
+  for (let i = 1; i <= DOTS; i++) {
+    const t = i * DOT_GAP;
+    pen.globalAlpha = 0.9 * (1 - i / (DOTS + 1));
+    pen.beginPath();
+    pen.arc(anchor.x + shot.x * speed * t, anchor.y + shot.y * speed * t + GRAVITY * t * t / 2, 4.5 - i * 0.25, 0, Math.PI * 2);
+    pen.fill();
+  }
+  pen.globalAlpha = 1;
+}
+
+function draw() {
+  const hover = state === 'aim' && mouse && mouse.over;
+  const blocked = hover && !allowed(mouse);
+  pen.clearRect(0, 0, W, H);
+  court(blocked);
+  hoop(false);
+  for (const ball of balls) sphere(ball.x, ball.y, ball.turn, 1 - clamp(ball.gone / FADE, 0, 1));
+  hoop(true);
+  if (state === 'pull') {
+    sling();
+    sphere(anchor.x, anchor.y, 0, 1);
+  } else if (blocked) cross(mouse);
+  else if (hover) {
+    const at = held(mouse);
+    sphere(at.x, at.y, 0, 1);
+  }
+  pen.font = 'bold 20px Tahoma, sans-serif';
+  pen.fillStyle = '#5dff4f';
+  pen.fillText(`ACIERTOS  ${right}`, 22, 36);
+}
+
+function tick() {
+  if (!round) return;
+  const now = performance.now();
+  const dt = clamp((now - seen) / 1000, 0.001, 0.05);
+  seen = now;
+  swish += dt;
+  for (const ball of balls) {
+    for (let i = 0; i < 4; i++) move(ball, dt / 4);
+    ball.age += dt;
+    if (ball.live && (ball.age > LOST || ball.x < -RADIUS * 2 || ball.x > W + RADIUS * 2)) miss(ball);
+    if (!ball.live) ball.gone += dt;
+  }
+  balls = balls.filter(ball => ball.gone < FADE);
+  draw();
+  frame = requestAnimationFrame(tick);
+}
+
+function press(event) {
+  if (state !== 'aim' || event.button) return;
+  mouse = { ...point(event), over: true };
+  if (!allowed(mouse)) return;
+  round.canvas.setPointerCapture(event.pointerId);
+  anchor = held(mouse);
+  state = 'pull';
+}
+
+function drag(event) {
+  mouse = { ...point(event), over: true };
+}
+
+function release() {
+  if (state !== 'pull') return;
+  const shot = aim();
+  state = 'aim';
+  if (shot.far < PULL_MIN) return;
+  const speed = shot.pull * POWER;
+  balls.push({ x: anchor.x, y: anchor.y, vx: shot.x * speed, vy: shot.y * speed, turn: 0, age: 0, gone: 0, live: true });
+  state = 'fly';
+}
+
+function flash(text, good) {
+  const note = round.flash;
+  note.textContent = text;
+  note.className = good ? 'hoops-flash good' : 'hoops-flash';
+  note.hidden = false;
+  note.style.animation = 'none';
+  void note.offsetWidth;
+  note.style.animation = '';
+}
+
+export const vgmHoops = {
+  send: null,
+  start(view, audio, user) {
+    this.stop();
+    if (!view) return;
+    player = audio;
+    const dim = document.createElement('div');
+    dim.className = 'puzzle-dim';
+    const box = document.createElement('div');
+    box.className = 'vgm-puzzle mine vgm-hoops';
+    box.innerHTML = '<div class="puzzle-head"><img alt="" draggable="false"><b></b><span>Arrastra el balón hacia atrás y suelta para tirar</span></div>'
+      + '<div class="puzzle-time"><i></i></div>'
+      + `<div class="puzzle-tray hoops-court"><canvas width="${W}" height="${H}"></canvas>`
+      + '<div class="hoops-ask" hidden><em><i></i><i></i><i></i><i></i><i></i></em><b>¿Qué juego es?</b><button type="button">Saltar</button></div>'
+      + '<div class="hoops-flash" hidden></div></div>';
+    box.querySelector('.puzzle-head img').src = (user && user.profilePicture) || 'profiles/default.svg';
+    box.querySelector('.puzzle-head b').textContent = user ? user.username : '';
+    const bar = box.querySelector('.puzzle-time i');
+    bar.style.animationDuration = `${view.time}ms`;
+    bar.style.animationDelay = `${view.left - view.time}ms`;
+    const canvas = box.querySelector('canvas');
+    canvas.addEventListener('mousedown', event => event.preventDefault());
+    canvas.addEventListener('pointerdown', press);
+    canvas.addEventListener('pointermove', drag);
+    canvas.addEventListener('pointerup', release);
+    canvas.addEventListener('pointercancel', release);
+    canvas.addEventListener('pointerleave', () => { if (mouse && state !== 'pull') mouse.over = false; });
+    const skip = box.querySelector('button');
+    skip.addEventListener('mousedown', event => event.preventDefault());
+    skip.addEventListener('click', () => this.send('hoopSkip'));
+    stage.append(dim, box);
+    round = { box, dim, canvas, ask: box.querySelector('.hoops-ask'), flash: box.querySelector('.hoops-flash') };
+    pen = canvas.getContext('2d');
+    state = 'aim';
+    mouse = null;
+    balls = [];
+    swish = SWISH;
+    right = view.right;
+    seen = performance.now();
+    if (view.token) this.song(view);
+    tick();
+  },
+  song({ token, at }) {
+    if (!round) return;
+    state = 'song';
+    round.ask.hidden = false;
+    player.src = `/audio-stream/${token}`;
+    player.currentTime = at / 1000;
+    player.play().catch(() => {});
+    if (!document.activeElement?.closest('.va-mini')) input.focus();
+  },
+  done({ right: good, game }) {
+    if (!round) return;
+    state = 'aim';
+    round.ask.hidden = true;
+    player.pause();
+    player.removeAttribute('src');
+    player.load();
+    if (good) right++;
+    flash(good ? `+1  ${game}` : `Era ${game}`, good);
+  },
+  stop() {
+    cancelAnimationFrame(frame);
+    if (!round) return;
+    const { box, dim } = round;
+    box.classList.add('out');
+    dim.classList.add('out');
+    setTimeout(() => { box.remove(); dim.remove(); }, OUT);
+    round = null;
+  }
+};

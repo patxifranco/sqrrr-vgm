@@ -1537,3 +1537,126 @@
   color: #a3261c;
   font-weight: bold;
 }
+
+.vgm-hoops {
+  left: 360px;
+  top: 112px;
+  width: 1200px;
+  height: 620px;
+}
+
+.hoops-court {
+  left: 24px;
+  top: 64px;
+  width: 1152px;
+  height: 532px;
+  overflow: hidden;
+}
+
+.hoops-court canvas {
+  display: block;
+  width: 1140px;
+  height: 520px;
+  touch-action: none;
+}
+
+.hoops-ask {
+  position: absolute;
+  left: 70px;
+  top: 150px;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 14px 20px 14px 22px;
+  color: #ffffff;
+  white-space: nowrap;
+  border: 3px solid transparent;
+  border-radius: 14px;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.28), rgba(255, 255, 255, 0.04) 48%, rgba(255, 255, 255, 0) 50%) padding-box,
+    linear-gradient(180deg, #33479a, #17225a) padding-box,
+    linear-gradient(180deg, #f6f8fd, #9aa6c4 50%, #5d6a8c) border-box;
+  box-shadow: 0 0 0 1.5px #55627f, 0 10px 14px rgba(4, 8, 30, 0.6);
+  animation: puzzle-in 0.25s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+}
+
+.hoops-ask[hidden],
+.hoops-flash[hidden] {
+  display: none;
+}
+
+.hoops-ask em {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  height: 34px;
+}
+
+.hoops-ask i {
+  width: 6px;
+  height: 100%;
+  border-radius: 2px 2px 0 0;
+  background: linear-gradient(180deg, #d9ffd4, #5dff4f 40%, #1f9a17);
+  transform-origin: 50% 100%;
+  animation: hoops-bars 0.5s ease-in-out infinite alternate;
+}
+
+.hoops-ask i:nth-child(2) { animation-duration: 0.36s; }
+.hoops-ask i:nth-child(3) { animation-duration: 0.62s; }
+.hoops-ask i:nth-child(4) { animation-duration: 0.42s; }
+.hoops-ask i:nth-child(5) { animation-duration: 0.55s; }
+
+@keyframes hoops-bars {
+  from { transform: scaleY(0.2); }
+  to { transform: scaleY(1); }
+}
+
+.hoops-ask b {
+  font-size: 26px;
+  letter-spacing: 0.5px;
+  text-shadow: 0 1px 2px rgba(4, 8, 30, 0.8);
+}
+
+.hoops-ask button {
+  height: 42px;
+  margin: 0 0 0 10px;
+  padding: 0 24px;
+  font: bold 16px Tahoma, 'Segoe UI', sans-serif;
+  color: #182b3c;
+  background: linear-gradient(180deg, #ffffff 0%, #f0f3fa 52%, #c3e0f2 100%);
+  border: 1.5px solid #6a7780;
+  border-radius: 21px;
+  box-shadow: 0 0 0 2.5px rgba(143, 155, 185, 0.8);
+  cursor: pointer;
+}
+
+.hoops-ask button:hover {
+  background: linear-gradient(180deg, #ffffff 0%, #f6fbff 52%, #d6ecfa 100%);
+}
+
+.hoops-ask button:active {
+  background: linear-gradient(180deg, #c3e0f2 0%, #f0f3fa 100%);
+}
+
+.hoops-flash {
+  position: absolute;
+  left: 76px;
+  top: 96px;
+  font-size: 24px;
+  font-weight: bold;
+  color: #d5def6;
+  white-space: nowrap;
+  text-shadow: 0 1px 3px rgba(4, 8, 30, 0.9);
+  pointer-events: none;
+  animation: hoops-flash 2.2s ease-out both;
+}
+
+.hoops-flash.good {
+  color: #5dff4f;
+}
+
+@keyframes hoops-flash {
+  0% { opacity: 0; transform: translateY(14px); }
+  12%, 70% { opacity: 1; transform: none; }
+  100% { opacity: 0; transform: translateY(-18px); }
+}

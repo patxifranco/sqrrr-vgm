@@ -7,6 +7,7 @@ import { vgmScratch } from './js/games/vgm/scratch.js';
 import { vgmPuzzle } from './js/games/vgm/puzzle.js';
 import { vgmBomb } from './js/games/vgm/bomb.js';
 import { vgmImpostor } from './js/games/vgm/impostor.js';
+import { vgmHoops } from './js/games/vgm/hoops.js';
 import { windowControls } from './js/games/vgm/window-controls.js';
 import { createHands } from './js/hands.js';
 import { leaderboardUI } from './js/ui/leaderboard.js';
@@ -66,6 +67,7 @@ audioManager.preload('scratch', 'al_reves.mp3');
 audioManager.preload('puzzle', 'al_reves.mp3');
 audioManager.preload('bomb', 'bomb_minigame.mp3');
 audioManager.preload('secret', 'al_reves.mp3');
+audioManager.preload('hoops', 'al_reves.mp3');
 for (const step of [1, 2, 3, 4, 5, 6, 'all']) audioManager.preload(`supersonic${step}`, `supersonic_${step}.mp3`);
 audioManager.preload('empezar', christmas ? 'christmas/start.mp3' : 'empezar.mp3');
 
@@ -343,6 +345,7 @@ function showScreen(screenName) {
     vgmPuzzle.stop();
     vgmBomb.stop();
     vgmImpostor.stop();
+    vgmHoops.stop();
     log.info('Left VGM game, cleaned up timers, socket listeners, and document listeners');
   }
 
@@ -1038,7 +1041,7 @@ socketManager.on('lobbyJoined', ({ roomCode, playerName }) => {
   showScreen('lobby');
 });
 
-socketManager.on('vgmJoined', ({ roomCode, playerName, roundActive: isRoundActive, autoPlayActive: isAutoPlayActive, roundNumber: currentRoundNum, currentAudioToken, roundStartTime: serverRoundStartTime, roundDuration: serverRoundDuration, recordTime, backwards, speaker, scratch, puzzle, bomb, impostor, guessed, paused }) => {
+socketManager.on('vgmJoined', ({ roomCode, playerName, roundActive: isRoundActive, autoPlayActive: isAutoPlayActive, roundNumber: currentRoundNum, currentAudioToken, roundStartTime: serverRoundStartTime, roundDuration: serverRoundDuration, recordTime, backwards, speaker, scratch, puzzle, bomb, impostor, hoops, guessed, paused }) => {
   currentRoom = roomCode;
   gameRoomCode.textContent = 'VGM';
   lastPlayerCount = 0;
@@ -1054,6 +1057,7 @@ socketManager.on('vgmJoined', ({ roomCode, playerName, roundActive: isRoundActiv
   vgmPuzzle.stop();
   vgmBomb.stop();
   vgmImpostor.stop();
+  vgmHoops.stop();
 
   showScreen('game');
   sendFontSettings();
@@ -1068,11 +1072,11 @@ socketManager.on('vgmJoined', ({ roomCode, playerName, roundActive: isRoundActiv
     if (remaining > 0) {
       vgmChat.setBackwards(!!backwards);
       vgmPlayer.start({ duration: serverRoundDuration, recordTime, backwards: !!backwards, open: !!bomb });
-      if ((backwards || speaker || scratch || puzzle || bomb || impostor) && voteExtendBtn) {
+      if ((backwards || speaker || scratch || puzzle || bomb || impostor || hoops) && voteExtendBtn) {
         voteExtendBtn.disabled = true;
         voteExtendBtn.style.opacity = '0.5';
       }
-      audioPlayer.src = scratch || puzzle || bomb || !currentAudioToken ? '' : `/audio-stream/${currentAudioToken}`;
+      audioPlayer.src = scratch || puzzle || bomb || hoops || !currentAudioToken ? '' : `/audio-stream/${currentAudioToken}`;
       audioPlayer.currentTime = elapsed / 1000;
       audioPlayer.play().catch(() => {});
       vgmSpeaker.start(speaker, audioPlayer);
@@ -1080,6 +1084,7 @@ socketManager.on('vgmJoined', ({ roomCode, playerName, roundActive: isRoundActiv
       vgmPuzzle.start(puzzle, audioPlayer, currentUser && currentUser.username);
       vgmBomb.start(bomb, audioPlayer, currentUser && currentUser.username);
       vgmImpostor.start(impostor, audioPlayer, currentUser && currentUser.username);
+      vgmHoops.start(hoops, audioPlayer, currentUser);
 
       roundStartTime = serverRoundStartTime;
       roundDuration = serverRoundDuration;
@@ -1160,6 +1165,15 @@ socketManager.on('bombBoom', hit => vgmBomb.boom(hit));
 socketManager.on('bombOut', gone => vgmBomb.out(gone));
 socketManager.on('bombWin', best => vgmBomb.win(best));
 vgmImpostor.send = (name, data) => socketManager.emit(name, data);
+vgmHoops.send = name => socketManager.emit(name);
+socketManager.on('hoopSong', view => vgmHoops.song(view));
+socketManager.on('hoopDone', (result) => {
+  vgmHoops.done(result);
+  const div = sqrrrSays('<b></b>');
+  div.querySelector('b').textContent = result.right ? `Has adivinado ${result.game} en ${result.time.toFixed(2)} segundos` : `Era ${result.game} - ${result.song}`;
+  vgmChat.append(div);
+  if (result.right) audioManager.play('correct', { volume: 0.8 });
+});
 socketManager.on('impostorReady', who => vgmImpostor.ready(who));
 socketManager.on('impostorNo', () => vgmImpostor.refuse());
 socketManager.on('impostorVoted', who => vgmImpostor.voted(who));
@@ -1173,7 +1187,7 @@ socketManager.on('impostorResult', ({ time, ...result }) => {
   vgmPlayer.setDuration(time);
   startTimer(time);
 });
-const roundPops = { backwards: document.getElementById('backwards-pop'), speaker: document.getElementById('speaker-pop'), minecraft: document.getElementById('minecraft-pop'), scratch: document.getElementById('scratch-pop'), puzzle: document.getElementById('puzzle-pop'), bomb: document.getElementById('bomb-pop'), secret: document.getElementById('secret-pop') };
+const roundPops = { backwards: document.getElementById('backwards-pop'), speaker: document.getElementById('speaker-pop'), minecraft: document.getElementById('minecraft-pop'), scratch: document.getElementById('scratch-pop'), puzzle: document.getElementById('puzzle-pop'), bomb: document.getElementById('bomb-pop'), secret: document.getElementById('secret-pop'), hoops: document.getElementById('hoops-pop') };
 let roundPopTimer = null;
 socketManager.on('roundIntro', ({ kind, duration = 4000, dj }) => {
   const pop = roundPops[kind];
@@ -1209,7 +1223,7 @@ socketManager.on('songReveal', (reveal) => {
   vgmChat.reveal(reveal);
 });
 
-socketManager.on('roundStart', ({ roundNumber: num, audioToken, duration, recordTime, backwards, speaker, scratch, puzzle, bomb, impostor }) => {
+socketManager.on('roundStart', ({ roundNumber: num, audioToken, duration, recordTime, backwards, speaker, scratch, puzzle, bomb, impostor, hoops }) => {
   log.info(`Round ${num} starting`);
   document.title = `SQRRR VGM · Ronda ${num}`;
   vgmPausedState = false;
@@ -1229,12 +1243,12 @@ socketManager.on('roundStart', ({ roundNumber: num, audioToken, duration, record
 
   vgmChat.setBackwards(!!backwards);
   vgmPlayer.start({ duration, recordTime, backwards: !!backwards, open: !!bomb });
-  if ((backwards || speaker || scratch || puzzle || bomb || impostor) && voteExtendBtn) {
+  if ((backwards || speaker || scratch || puzzle || bomb || impostor || hoops) && voteExtendBtn) {
     voteExtendBtn.disabled = true;
     voteExtendBtn.style.opacity = '0.5';
   }
 
-  audioPlayer.src = scratch || puzzle || bomb ? '' : `/audio-stream/${audioToken}`;
+  audioPlayer.src = scratch || puzzle || bomb || hoops ? '' : `/audio-stream/${audioToken}`;
   audioPlayer.currentTime = 0;
   vgmSpeaker.start(speaker, audioPlayer);
   vgmScratch.start(scratch, `/audio-stream/${audioToken}`, audioPlayer, currentUser && currentUser.username);
@@ -1251,6 +1265,7 @@ socketManager.on('roundStart', ({ roundNumber: num, audioToken, duration, record
   startTimer(duration);
   if (!document.activeElement?.closest('.va-mini')) guessInput.focus();
   vgmImpostor.start(impostor, audioPlayer, currentUser && currentUser.username);
+  vgmHoops.start(hoops, audioPlayer, currentUser);
 });
 
 documentListeners.clickToPlay = (e) => {
@@ -1340,6 +1355,7 @@ socketManager.on('roundEnd', ({ correctGame, correctSong, players }) => {
   vgmPuzzle.stop();
   vgmBomb.stop();
   vgmImpostor.stop();
+  vgmHoops.stop();
 
   updatePlayerList(players, gamePlayerList);
 
