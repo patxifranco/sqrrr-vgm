@@ -144,10 +144,10 @@ export const vgmImpostor = {
     build(view);
     show();
   },
-  ready({ username }) {
+  ready({ username, word }) {
     if (!round || round.view.ready.includes(username)) return;
     round.view.ready.push(username);
-    if (username === me && round.desk) round.view.word = round.desk.querySelector('input').value;
+    if (word) round.view.word = word;
     show();
   },
   refuse() {
