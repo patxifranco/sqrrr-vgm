@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 132 132">
+  <defs>
+    <linearGradient id="paper" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#e9e3c8"/>
+    </linearGradient>
+    <linearGradient id="band" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#4c63bd"/>
+      <stop offset="1" stop-color="#17225a"/>
+    </linearGradient>
+    <linearGradient id="foil" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#b4bac5"/>
+      <stop offset="0.3" stop-color="#f4f6f9"/>
+      <stop offset="0.6" stop-color="#a4abb7"/>
+      <stop offset="1" stop-color="#dfe3ea"/>
+    </linearGradient>
+    <linearGradient id="bar" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#d9ffd4"/>
+      <stop offset="0.45" stop-color="#5dff4f"/>
+      <stop offset="1" stop-color="#1f9a17"/>
+    </linearGradient>
+    <radialGradient id="gold" cx="0.36" cy="0.3" r="0.8">
+      <stop offset="0" stop-color="#fff8cf"/>
+      <stop offset="0.45" stop-color="#f3c431"/>
+      <stop offset="0.85" stop-color="#b47c08"/>
+      <stop offset="1" stop-color="#8a5c02"/>
+    </radialGradient>
+    <clipPath id="hole">
+      <path d="M22,62 C30,50 44,74 56,58 S78,52 88,64 L92,84 C80,96 66,78 54,92 S30,90 20,82 Z"/>
+    </clipPath>
+  </defs>
+  <g transform="rotate(-8 66 66)">
+    <rect x="8" y="22" width="112" height="84" rx="9" fill="url(#paper)" stroke="#55627f" stroke-width="2.4"/>
+    <rect x="15" y="29" width="98" height="16" rx="4" fill="url(#band)"/>
+    <rect x="15" y="29" width="98" height="8" rx="4" fill="#ffffff" opacity="0.25"/>
+    <rect x="15" y="51" width="98" height="48" rx="3" fill="url(#foil)" stroke="#7f8aa8" stroke-width="1.6"/>
+    <g clip-path="url(#hole)">
+      <rect x="15" y="51" width="98" height="48" fill="#0a1030"/>
+      <rect x="26" y="74" width="9" height="22" fill="url(#bar)"/>
+      <rect x="39" y="62" width="9" height="34" fill="url(#bar)"/>
+      <rect x="52" y="70" width="9" height="26" fill="url(#bar)"/>
+      <rect x="65" y="58" width="9" height="38" fill="url(#bar)"/>
+      <rect x="78" y="68" width="9" height="28" fill="url(#bar)"/>
+    </g>
+    <path d="M22,62 C30,50 44,74 56,58 S78,52 88,64 L92,84 C80,96 66,78 54,92 S30,90 20,82 Z" fill="none" stroke="#8d95a3" stroke-width="1.4" stroke-linejoin="round"/>
+  </g>
+  <circle cx="98" cy="92" r="25" fill="url(#gold)" stroke="#7a5202" stroke-width="2.2"/>
+  <circle cx="98" cy="92" r="19" fill="none" stroke="#a87408" stroke-width="1.4" opacity="0.7"/>
+  <ellipse cx="90" cy="81" rx="12" ry="6.5" transform="rotate(-28 90 81)" fill="#ffffff" opacity="0.6"/>
+</svg>

@@ -1690,3 +1690,188 @@
   12%, 70% { opacity: 1; transform: none; }
   100% { opacity: 0; transform: translateY(-18px); }
 }
+
+.vgm-rasca {
+  left: 360px;
+  top: 108px;
+  width: 1200px;
+  height: 640px;
+}
+
+.rasca-tray {
+  left: 24px;
+  top: 64px;
+  width: 1152px;
+  height: 552px;
+}
+
+.rasca-card {
+  position: absolute;
+  left: 120px;
+  top: 12px;
+  width: 900px;
+  height: 392px;
+  filter: drop-shadow(0 8px 7px rgba(4, 8, 30, 0.65));
+}
+
+.rasca-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 10px;
+  background:
+    repeating-linear-gradient(90deg, rgba(70, 96, 184, 0.07) 0 1px, transparent 1px 14px),
+    linear-gradient(180deg, #ffffff, #f4efd9 60%, #e6dfc0);
+  -webkit-mask:
+    radial-gradient(circle 8px at 0 14px, transparent 97%, #000) 0 0 / 51% 28px repeat-y,
+    radial-gradient(circle 8px at 100% 14px, transparent 97%, #000) 100% 0 / 51% 28px repeat-y;
+  mask:
+    radial-gradient(circle 8px at 0 14px, transparent 97%, #000) 0 0 / 51% 28px repeat-y,
+    radial-gradient(circle 8px at 100% 14px, transparent 97%, #000) 100% 0 / 51% 28px repeat-y;
+}
+
+.rasca-top {
+  position: absolute;
+  left: 40px;
+  top: 14px;
+  width: 820px;
+  height: 46px;
+  box-sizing: border-box;
+  padding: 0 10px 0 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: #ffffff;
+  border-radius: 8px;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.3), rgba(255, 255, 255, 0.04) 48%, rgba(255, 255, 255, 0) 50%),
+    linear-gradient(180deg, #33479a, #17225a);
+  box-shadow: 0 0 0 1.5px #55627f;
+}
+
+.rasca-top b {
+  font-size: 23px;
+  letter-spacing: 2px;
+  text-shadow: 0 1px 2px rgba(4, 8, 30, 0.8);
+}
+
+.rasca-top ol {
+  display: flex;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rasca-top li {
+  min-width: 30px;
+  height: 30px;
+  box-sizing: border-box;
+  padding: 0 11px;
+  font: bold 15px/27px Tahoma, 'Segoe UI', sans-serif;
+  text-align: center;
+  white-space: nowrap;
+  color: #5d6a8c;
+  background: linear-gradient(180deg, #ffffff 0%, #f0f3fa 52%, #c3d0ea 100%);
+  border: 1.5px solid #6a7780;
+  border-radius: 15px;
+}
+
+.rasca-top li.done {
+  color: #182b3c;
+}
+
+.rasca-top li.now {
+  color: #0d4a0a;
+  background: linear-gradient(180deg, #f2fff0 0%, #b9ffb2 52%, #5dff4f 100%);
+  box-shadow: 0 0 8px 1px rgba(93, 255, 79, 0.8);
+}
+
+.rasca-foil {
+  position: absolute;
+  left: 40px;
+  top: 72px;
+  width: 820px;
+  height: 300px;
+  overflow: hidden;
+  background:
+    repeating-linear-gradient(0deg, rgba(195, 224, 242, 0.08) 0 1px, transparent 1px 30px),
+    linear-gradient(180deg, #060a1c, #1b2755);
+  box-shadow: 0 0 0 2px #7f8aa8, 0 0 0 3.5px #ffffff, 0 0 0 5px #55627f;
+}
+
+.rasca-foil canvas {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: block;
+  width: 820px;
+  height: 300px;
+}
+
+.rasca-silver {
+  touch-action: none;
+}
+
+.rasca-silver.gone {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.5s ease-out;
+}
+
+.rasca-coin {
+  position: absolute;
+  left: -23px;
+  top: -23px;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 36% 30%, #fff8cf, #f3c431 45%, #b47c08 85%, #8a5c02);
+  box-shadow: inset 0 0 0 1.5px #7a5202, inset 0 0 0 5px rgba(255, 240, 170, 0.35), inset 0 0 0 6px rgba(138, 92, 2, 0.5), 0 3px 4px rgba(0, 0, 0, 0.5);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.rasca-silver:not(.gone):hover ~ .rasca-coin {
+  opacity: 1;
+}
+
+.rasca-flash {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: #d5def6;
+  text-align: center;
+  text-shadow: 0 2px 4px rgba(4, 8, 30, 0.95);
+  background: rgba(6, 10, 28, 0.55);
+  pointer-events: none;
+  animation: deck-in 0.3s ease-out both;
+}
+
+.rasca-flash[hidden] {
+  display: none;
+}
+
+.rasca-flash b {
+  font-size: 40px;
+  letter-spacing: 1px;
+}
+
+.rasca-flash span {
+  font-size: 30px;
+  font-weight: bold;
+  color: #ffffff;
+}
+
+.rasca-flash.good b {
+  color: #5dff4f;
+}
+
+.hoops-ask.rasca-ask {
+  left: 275px;
+  top: 418px;
+}

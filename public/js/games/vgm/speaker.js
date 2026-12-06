@@ -92,9 +92,15 @@ function wire(audio) {
   const ctx = new (window.AudioContext || window.webkitAudioContext)();
   const source = ctx.createMediaElementSource(audio);
   const pan = ctx.createStereoPanner(), dry = ctx.createGain(), wet = ctx.createGain(), room = ctx.createConvolver();
+  const low = [ctx.createBiquadFilter(), ctx.createBiquadFilter()], meter = ctx.createAnalyser();
+  for (const cut of low) cut.Q.value = 0;
+  meter.fftSize = 2048;
   room.buffer = impulse(ctx);
   wet.gain.value = 0;
   source.connect(pan);
+  low[0].connect(low[1]);
+  low[1].connect(pan);
+  pan.connect(meter);
   pan.connect(dry);
   dry.connect(ctx.destination);
   room.connect(wet);
@@ -103,7 +109,19 @@ function wire(audio) {
   document.addEventListener('pointerdown', wake);
   document.addEventListener('keydown', wake);
   wake();
-  return (graph = { ctx, pan, dry, wet, room, echo: false });
+  return (graph = { ctx, source, pan, dry, wet, room, low, meter, echo: false, dull: false });
+}
+
+export function muffle(audio, pitch) {
+  const { ctx, source, pan, low, meter } = wire(audio), on = pitch != null;
+  if (graph.dull !== on) {
+    graph.dull = on;
+    source.disconnect();
+    source.connect(on ? low[0] : pan);
+    if (on) for (const cut of low) cut.frequency.value = pitch;
+  }
+  if (on) for (const cut of low) cut.frequency.setTargetAtTime(pitch, ctx.currentTime, SMOOTH);
+  return meter;
 }
 
 function echo(on) {
