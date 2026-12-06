@@ -1,10 +1,10 @@
 import { muffle } from './speaker.js';
 
 const W = 820, H = 300;
-const BRUSH = 10;
+const BRUSH = 6;
 const GRID = 10;
 const CLEAR = 0.85;
-const CUT_MIN = 110, CUT_MAX = 16000, CURVE = 1.6;
+const CUT_MIN = 110, CUT_MAX = 16000, CURVE = 2.4;
 const CHECK = 120;
 const BARS = 41, BAR_GAP = 4, BAR_FLOOR = 8;
 const LOW = 60, HIGH = 16000;
@@ -60,9 +60,9 @@ function scrape(from, to) {
   pen.lineTo(to.x, to.y);
   pen.stroke();
   for (let i = 0; i <= Math.hypot(dx, dy) / 5; i++) {
-    const along = Math.random(), turn = Math.random() * Math.PI * 2, reach = BRUSH + Math.random() * 4;
+    const along = Math.random(), turn = Math.random() * Math.PI * 2, reach = BRUSH + Math.random() * 2.5;
     pen.beginPath();
-    pen.arc(from.x + dx * along + Math.cos(turn) * reach, from.y + dy * along + Math.sin(turn) * reach, 1 + Math.random() * 2.5, 0, Math.PI * 2);
+    pen.arc(from.x + dx * along + Math.cos(turn) * reach, from.y + dy * along + Math.sin(turn) * reach, 0.8 + Math.random() * 1.6, 0, Math.PI * 2);
     pen.fill();
   }
   dirty = true;
