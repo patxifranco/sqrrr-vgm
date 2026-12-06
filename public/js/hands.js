@@ -106,5 +106,5 @@ export function createHands({ stage, layer, socket, event, isActive, getMe }) {
   }
   requestAnimationFrame(tick);
 
-  return { fit, clear, keep };
+  return { fit, clear, keep, others: () => Object.values(cursors).map(c => ({ username: c.key, x: c.x, y: c.y })) };
 }

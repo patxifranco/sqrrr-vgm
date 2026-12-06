@@ -11,6 +11,8 @@ const SWISH = 0.6;
 const FADE = 1.1;
 const LOST = 5;
 const OUT = 500;
+const STEP = 1 / 240;
+const FAINT = 0.35;
 
 const HOOP_X = (RIM_L + RIM_R) / 2;
 const stage = document.getElementById('vgm-stage');
@@ -22,6 +24,9 @@ let pen = null;
 let state = 'aim';
 let mouse = null;
 let anchor = null;
+let origin = null;
+let others = {};
+let owed = 0;
 let balls = [];
 let swish = SWISH;
 let right = 0;
@@ -33,6 +38,7 @@ function score(ball) {
   ball.vx *= 0.3;
   ball.vy *= 0.5;
   swish = 0;
+  if (!ball.mine) return;
   state = 'wait';
   vgmHoops.send('hoopScore');
 }
@@ -40,7 +46,7 @@ function score(ball) {
 function miss(ball) {
   if (!ball.live) return;
   ball.live = false;
-  state = 'aim';
+  if (ball.mine) state = 'aim';
 }
 
 function move(ball, dt) {
@@ -50,7 +56,7 @@ function move(ball, dt) {
   ball.y += ball.vy * dt;
   ball.turn += ball.vx * dt / RADIUS;
   for (const x of [RIM_L, RIM_R]) {
-    const dx = ball.x - x, dy = ball.y - RIM_Y, gap = Math.hypot(dx, dy);
+    const dx = ball.x - x, dy = ball.y - RIM_Y, gap = Math.sqrt(dx * dx + dy * dy);
     if (!gap || gap >= RADIUS + PIN) continue;
     const nx = dx / gap, ny = dy / gap, into = ball.vx * nx + ball.vy * ny;
     ball.x = x + nx * (RADIUS + PIN);
@@ -76,8 +82,8 @@ function move(ball, dt) {
 const allowed = at => Math.hypot(at.x - HOOP_X, at.y - RIM_Y) >= ZONE;
 const held = at => ({ x: clamp(at.x, RADIUS, W - RADIUS), y: clamp(at.y, RADIUS, FLOOR - RADIUS) });
 
-function aim() {
-  const dx = anchor.x - mouse.x, dy = anchor.y - mouse.y, far = Math.hypot(dx, dy) || 1;
+function aim(from, to) {
+  const dx = from.x - to.x, dy = from.y - to.y, far = Math.hypot(dx, dy) || 1;
   const pull = Math.min(far, PULL);
   return { pull, far, x: dx / far, y: dy / far };
 }
@@ -297,27 +303,29 @@ function cross(at) {
   pen.textAlign = 'left';
 }
 
-function sling() {
-  const shot = aim();
-  const grip = { x: anchor.x - shot.x * shot.pull, y: anchor.y - shot.y * shot.pull };
+function sling(from, to, mine) {
+  const shot = aim(from, to);
+  const grip = { x: from.x - shot.x * shot.pull, y: from.y - shot.y * shot.pull };
+  pen.globalAlpha = mine ? 1 : FAINT;
   pen.lineCap = 'round';
   pen.lineWidth = 4;
   pen.strokeStyle = 'rgba(190, 214, 255, 0.85)';
   pen.beginPath();
-  pen.moveTo(anchor.x, anchor.y);
+  pen.moveTo(from.x, from.y);
   pen.lineTo(grip.x, grip.y);
   pen.stroke();
   pen.fillStyle = '#ffffff';
   pen.beginPath();
   pen.arc(grip.x, grip.y, 5, 0, Math.PI * 2);
   pen.fill();
-  if (shot.far < PULL_MIN) return;
+  pen.globalAlpha = 1;
+  if (!mine || shot.far < PULL_MIN) return;
   const speed = shot.pull * POWER;
   for (let i = 1; i <= DOTS; i++) {
     const t = i * DOT_GAP;
     pen.globalAlpha = 0.9 * (1 - i / (DOTS + 1));
     pen.beginPath();
-    pen.arc(anchor.x + shot.x * speed * t, anchor.y + shot.y * speed * t + GRAVITY * t * t / 2, 4.5 - i * 0.25, 0, Math.PI * 2);
+    pen.arc(from.x + shot.x * speed * t, from.y + shot.y * speed * t + GRAVITY * t * t / 2, 4.5 - i * 0.25, 0, Math.PI * 2);
     pen.fill();
   }
   pen.globalAlpha = 1;
@@ -329,10 +337,24 @@ function draw() {
   pen.clearRect(0, 0, W, H);
   court(blocked);
   hoop(false);
-  for (const ball of balls) sphere(ball.x, ball.y, ball.turn, 1 - clamp(ball.gone / FADE, 0, 1));
+  for (const { username, x, y } of vgmHoops.pointers()) {
+    const other = others[username] || {};
+    const at = { x: x - origin.x, y: y - origin.y };
+    if (other.busy || balls.some(ball => ball.live && ball.owner === username)) continue;
+    if (other.hold) {
+      sling(other.hold, at, false);
+      sphere(other.hold.x, other.hold.y, 0, FAINT);
+    } else if (at.x >= 0 && at.x <= W && at.y >= 0 && at.y <= H && allowed(at)) {
+      const spot = held(at);
+      sphere(spot.x, spot.y, 0, FAINT);
+    }
+  }
+  for (const mine of [false, true]) {
+    for (const ball of balls) if (!!ball.mine === mine) sphere(ball.x, ball.y, ball.turn, (mine ? 1 : FAINT) * (1 - clamp(ball.gone / FADE, 0, 1)));
+  }
   hoop(true);
   if (state === 'pull') {
-    sling();
+    sling(anchor, mouse, true);
     sphere(anchor.x, anchor.y, 0, 1);
   } else if (blocked) cross(mouse);
   else if (hover) {
@@ -350,11 +372,13 @@ function tick() {
   const dt = clamp((now - seen) / 1000, 0.001, 0.05);
   seen = now;
   swish += dt;
-  for (const ball of balls) {
-    for (let i = 0; i < 4; i++) move(ball, dt / 4);
-    ball.age += dt;
-    if (ball.live && (ball.age > LOST || ball.x < -RADIUS * 2 || ball.x > W + RADIUS * 2)) miss(ball);
-    if (!ball.live) ball.gone += dt;
+  for (owed += dt; owed >= STEP; owed -= STEP) {
+    for (const ball of balls) {
+      move(ball, STEP);
+      ball.age += STEP;
+      if (ball.live && (ball.age > LOST || ball.x < -RADIUS * 2 || ball.x > W + RADIUS * 2)) miss(ball);
+      if (!ball.live) ball.gone += STEP;
+    }
   }
   balls = balls.filter(ball => ball.gone < FADE);
   draw();
@@ -368,6 +392,7 @@ function press(event) {
   round.canvas.setPointerCapture(event.pointerId);
   anchor = held(mouse);
   state = 'pull';
+  vgmHoops.send('hoopBall', anchor);
 }
 
 function drag(event) {
@@ -376,12 +401,14 @@ function drag(event) {
 
 function release() {
   if (state !== 'pull') return;
-  const shot = aim();
+  const shot = aim(anchor, mouse);
   state = 'aim';
-  if (shot.far < PULL_MIN) return;
+  if (shot.far < PULL_MIN) return vgmHoops.send('hoopBall', null);
   const speed = shot.pull * POWER;
-  balls.push({ x: anchor.x, y: anchor.y, vx: shot.x * speed, vy: shot.y * speed, turn: 0, age: 0, gone: 0, live: true });
+  const thrown = { x: anchor.x, y: anchor.y, vx: shot.x * speed, vy: shot.y * speed, shot: true };
+  balls.push({ ...thrown, turn: 0, age: 0, gone: 0, live: true, mine: true });
   state = 'fly';
+  vgmHoops.send('hoopBall', thrown);
 }
 
 function flash(text, good) {
@@ -396,6 +423,7 @@ function flash(text, good) {
 
 export const vgmHoops = {
   send: null,
+  pointers: () => [],
   start(view, audio, user) {
     this.stop();
     if (!view) return;
@@ -425,6 +453,10 @@ export const vgmHoops = {
     skip.addEventListener('mousedown', event => event.preventDefault());
     skip.addEventListener('click', () => this.send('hoopSkip'));
     stage.append(dim, box);
+    const tray = box.querySelector('.hoops-court');
+    origin = { x: box.offsetLeft + tray.offsetLeft + tray.clientLeft, y: box.offsetTop + tray.offsetTop + tray.clientTop };
+    others = {};
+    owed = 0;
     round = { box, dim, canvas, ask: box.querySelector('.hoops-ask'), flash: box.querySelector('.hoops-flash') };
     pen = canvas.getContext('2d');
     state = 'aim';
@@ -444,6 +476,15 @@ export const vgmHoops = {
     player.currentTime = at / 1000;
     player.play().catch(() => {});
     if (!document.activeElement?.closest('.va-mini')) input.focus();
+  },
+  ball({ username, gone, shot, x, y, vx, vy }) {
+    if (!round) return;
+    const other = others[username] || (others[username] = {});
+    other.hold = gone || shot ? null : { x, y };
+    if (shot) balls.push({ x, y, vx, vy, turn: 0, age: 0, gone: 0, live: true, owner: username });
+  },
+  busy({ username, busy }) {
+    if (round) (others[username] || (others[username] = {})).busy = busy;
   },
   done({ right: good, game }) {
     if (!round) return;

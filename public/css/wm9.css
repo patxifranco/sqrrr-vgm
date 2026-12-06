@@ -476,6 +476,10 @@
   opacity: 0.3;
 }
 
+#vgm-stage:has(> .vgm-hoops:not(.out)) #vgm-cursors .tl-cursor:not(.me) {
+  opacity: 0.35;
+}
+
 .vgm-speaker.out img {
   animation: speaker-out 0.2s ease-in both;
 }

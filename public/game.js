@@ -1165,7 +1165,10 @@ socketManager.on('bombBoom', hit => vgmBomb.boom(hit));
 socketManager.on('bombOut', gone => vgmBomb.out(gone));
 socketManager.on('bombWin', best => vgmBomb.win(best));
 vgmImpostor.send = (name, data) => socketManager.emit(name, data);
-vgmHoops.send = name => socketManager.emit(name);
+vgmHoops.send = (name, data) => socketManager.emit(name, data);
+vgmHoops.pointers = () => hands ? hands.others() : [];
+socketManager.on('hoopBall', ball => vgmHoops.ball(ball));
+socketManager.on('hoopBusy', who => vgmHoops.busy(who));
 socketManager.on('hoopSong', view => vgmHoops.song(view));
 socketManager.on('hoopDone', (result) => {
   vgmHoops.done(result);
