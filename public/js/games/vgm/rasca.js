@@ -2,6 +2,7 @@ import { muffle } from './speaker.js';
 
 const W = 820, H = 300;
 const BRUSH = 6;
+const WEAR = 0.5;
 const GRID = 10;
 const CLEAR = 0.85;
 const CUT_MIN = 110, CUT_MAX = 16000, CURVE = 2.4;
@@ -50,10 +51,19 @@ function coat(pen) {
   pen.restore();
 }
 
-function scrape(from, to) {
-  const pen = round.pen, dx = to.x - from.x, dy = to.y - from.y;
+function paint() {
+  const { pen, fresh, wear } = round;
+  pen.globalCompositeOperation = 'copy';
+  pen.drawImage(fresh.canvas, 0, 0);
   pen.globalCompositeOperation = 'destination-out';
-  pen.lineCap = 'round';
+  pen.drawImage(wear.canvas, 0, 0);
+}
+
+function scrape(from, to) {
+  const pen = round.wear, dx = to.x - from.x, dy = to.y - from.y;
+  pen.globalCompositeOperation = 'lighter';
+  pen.globalAlpha = WEAR;
+  pen.lineCap = 'butt';
   pen.lineWidth = BRUSH * 2;
   pen.beginPath();
   pen.moveTo(from.x, from.y);
@@ -65,17 +75,18 @@ function scrape(from, to) {
     pen.arc(from.x + dx * along + Math.cos(turn) * reach, from.y + dy * along + Math.sin(turn) * reach, 0.8 + Math.random() * 1.6, 0, Math.PI * 2);
     pen.fill();
   }
+  paint();
   dirty = true;
 }
 
 function share() {
-  const { small, canvas } = round, wide = W / GRID, tall = H / GRID;
+  const { small, wear } = round, wide = W / GRID, tall = H / GRID;
   small.clearRect(0, 0, wide, tall);
-  small.drawImage(canvas, 0, 0, wide, tall);
+  small.drawImage(wear.canvas, 0, 0, wide, tall);
   const data = small.getImageData(0, 0, wide, tall).data;
   let gone = 0;
-  for (let i = 3; i < data.length; i += 4) if (data[i] < 128) gone++;
-  return gone / (wide * tall);
+  for (let i = 3; i < data.length; i += 4) gone += data[i];
+  return gone / (wide * tall * 255);
 }
 
 function bars(dt) {
@@ -165,12 +176,17 @@ export const vgmRasca = {
     const under = box.querySelector('.rasca-bars').getContext('2d');
     const glow = under.createLinearGradient(0, 0, 0, H);
     for (const [at, tint] of [[0, '#d9ffd4'], [0.45, '#5dff4f'], [1, '#1f9a17']]) glow.addColorStop(at, tint);
-    const small = document.createElement('canvas');
-    small.width = W / GRID;
-    small.height = H / GRID;
+    const [small, fresh, wear] = [GRID, 1, 1].map((shrink) => {
+      const sheet = document.createElement('canvas');
+      sheet.width = W / shrink;
+      sheet.height = H / shrink;
+      return sheet;
+    });
     round = {
       box, dim, canvas, ask, field, meter, under, glow,
       pen: canvas.getContext('2d'),
+      fresh: fresh.getContext('2d'),
+      wear: wear.getContext('2d'),
       small: small.getContext('2d', { willReadFrequently: true }),
       levels: new Uint8Array(meter.frequencyBinCount),
       peaks: new Array(BARS).fill(0),
@@ -201,7 +217,9 @@ export const vgmRasca = {
     round.bar.style.animation = '';
     round.bar.style.animationDuration = `${time}ms`;
     round.bar.style.animationDelay = `${-Math.min(at, time)}ms`;
-    coat(round.pen);
+    coat(round.fresh);
+    round.wear.clearRect(0, 0, W, H);
+    paint();
     round.canvas.classList.toggle('gone', !open);
     if (!open) return muffle(player, null);
     muffle(player, CUT_MIN);

@@ -69,7 +69,7 @@ audioManager.preload('puzzle', 'al_reves.mp3');
 audioManager.preload('bomb', 'bomb_minigame.mp3');
 audioManager.preload('secret', 'al_reves.mp3');
 audioManager.preload('hoops', 'basketball_popup.mp3');
-audioManager.preload('rasca', 'al_reves.mp3');
+audioManager.preload('rasca', 'scratch_popup.mp3');
 for (const step of [1, 2, 3, 4, 5, 6, 'all']) audioManager.preload(`supersonic${step}`, `supersonic_${step}.mp3`);
 audioManager.preload('empezar', christmas ? 'christmas/start.mp3' : 'empezar.mp3');
 

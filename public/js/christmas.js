@@ -10,7 +10,7 @@
   const STAGE_W = 1920, STAGE_H = 1080;
   const TAU = Math.PI * 2;
   const GRAVITY = 1700;
-  const BALL_MAX = 30, BALL_MIN_THROW = 10, BALL_OFFSET_X = 16, BALL_OFFSET_Y = 28;
+  const BALL_MAX = 150, BALL_GROW = 0.8, BALL_MIN_THROW = 10, BALL_OFFSET_X = 16, BALL_OFFSET_Y = 28;
   const THROW_SPEED = 4000, THROW_GAIN = 0.42, THROW_MAX = 2500, THROW_COOLDOWN = 450;
   const PULL_RADIUS = 190, PULL = 2600;
   const HAND_PUSH = 1500;
@@ -94,7 +94,7 @@
     const storm = { until: 0, dir: 1 };
 
     const me = () => window.currentUsername || null;
-    const heldRadius = travel => travel < 150 ? 0 : Math.min(BALL_MAX, 3 + Math.sqrt(travel) * 0.36);
+    const heldRadius = travel => travel < 150 ? 0 : Math.min(BALL_MAX, 3 + Math.sqrt(travel) * BALL_GROW);
     const toWorld = (x, y) => ({ x: (x - view.ox) / view.s, y: (y - view.oy) / view.s });
 
     function resize() {
@@ -195,17 +195,17 @@
         filter.Q.value = 0.8;
         filter.frequency.setValueAtTime(420, t);
         filter.frequency.exponentialRampToValueAtTime(1800, t + len);
-        gain.gain.value = 0.2;
+        gain.gain.value = 0.1;
       } else {
         filter.type = 'lowpass';
-        filter.frequency.setValueAtTime(1700 - size * 24, t);
+        filter.frequency.setValueAtTime(Math.max(420, 1700 - size * 24), t);
         filter.frequency.exponentialRampToValueAtTime(240, t + len);
-        gain.gain.value = 0.42;
+        gain.gain.value = 0.2;
         const thump = audio.createOscillator();
         const body = audio.createGain();
-        thump.frequency.setValueAtTime(165 - size * 1.5, t);
+        thump.frequency.setValueAtTime(Math.max(70, 165 - size * 1.5), t);
         thump.frequency.exponentialRampToValueAtTime(52, t + 0.13);
-        body.gain.setValueAtTime(0.34, t);
+        body.gain.setValueAtTime(0.16, t);
         body.gain.exponentialRampToValueAtTime(0.001, t + 0.15);
         thump.connect(body);
         body.connect(audio.destination);

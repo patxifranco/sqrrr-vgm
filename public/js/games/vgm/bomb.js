@@ -12,7 +12,7 @@ const FLASH = 150;
 const SHRINK = 500;
 const QUAKE = 520;
 const GRAVITY = 1100;
-const LOOPS = [['fuse_loop.mp3', 2.5], ['clock_loop.mp3', 1.5]];
+const LOOPS = [['fuse_loop.mp3', 1.2], ['clock_loop.mp3', 0.75]];
 const BLASTS = [['explosion.mp3', 0.7], ['deltarune_explosion.mp3', 2.2], ['minecraft_explosion.mp3', 0.75], ['vine_explosion.mp3', 0.55]];
 
 const stage = document.getElementById('vgm-stage');
