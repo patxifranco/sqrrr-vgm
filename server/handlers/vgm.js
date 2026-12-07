@@ -217,7 +217,6 @@ const PUZZLE_PIECE = 2;
 const PUZZLE_GAP = 1;
 const PUZZLE_TIME = 60000;
 const PUZZLE_HOLD = 1000;
-const PUZZLE_TAIL = 6000;
 const PUZZLE_POINTS = 3;
 const PUZZLE_GRACE = 5000;
 const PUZZLE_TURN = (PUZZLE_PIECES * PUZZLE_PIECE + PUZZLE_GAP) * 1000;
@@ -581,7 +580,7 @@ function newPuzzle(lobby, song, { getRandomSong, generateAudioToken }) {
     const cut = Array.from({ length: PUZZLE_PIECES }, (_, k) => [Math.random(), k]).sort((a, b) => a[0] - b[0]).map(pair => pair[1]);
     return { username: player.username, name: player.name, avatar: player.profilePicture, song: mine, token: generateAudioToken(mine.file), cut, scatter: cut.map(() => [Math.random(), Math.random(), Math.random()]), slots: cut.map(() => null), solved: false };
   });
-  return { boards, piece: PUZZLE_PIECE, gap: PUZZLE_GAP, time: PUZZLE_TIME, answer: boards.length * PUZZLE_TURN + PUZZLE_TAIL, done: false, answerAt: null };
+  return { boards, piece: PUZZLE_PIECE, gap: PUZZLE_GAP, time: PUZZLE_TIME, answer: boards.length * PUZZLE_TURN, done: false, answerAt: null };
 }
 
 const puzzleView = (puzzle, elapsed) => ({
@@ -654,6 +653,7 @@ function departed(roomCode, context, player) {
 
 function vacate(lobby) {
   clearTimeout(lobby.roundTimeout);
+  savedPlayerScores.clear();
   Object.assign(lobby, { roundTimeout: null, roundActive: false, autoPlayActive: false, currentSong: null, roundNumber: 0, roundStartTime: null, lastCall: null, upNext: null, minigameDue: false, minigameVotes: new Set(), paused: false });
   lobby.countdownToken = (lobby.countdownToken || 0) + 1;
 }
