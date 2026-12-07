@@ -403,7 +403,8 @@ function updatePlayerList(players, listElement) {
 
     const avatarSrc = player.profilePicture || 'profiles/default.svg';
     const hasStreak = player.streak > 0;
-    const streakHtml = hasStreak ? `<span class="player-streak">Racha: ${player.streak}</span>` : '';
+    const streakHtml = player.afk ? '<span class="player-afk">AFK</span>' : hasStreak ? `<span class="player-streak">Racha: ${player.streak}</span>` : '';
+    li.classList.toggle('afk', !!player.afk);
 
     const newContent = `
       <img src="${avatarSrc}" class="player-avatar-small" alt="">
@@ -1124,6 +1125,7 @@ socketManager.on('playerList', (players) => {
   if (hands) hands.keep(players.map(p => p.username));
 
   const me = players.find(p => p.id === socket.id);
+  document.getElementById('vgm-stage').classList.toggle('afk', !!(me && me.away));
   if (me && me.hintPoints !== undefined) {
     hintPoints = me.hintPoints;
     updateHintDisplay();

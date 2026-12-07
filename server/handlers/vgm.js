@@ -295,6 +295,8 @@ function getPlayerList(lobbies, roomCode) {
     hintPoints: player.hintPoints,
     guessedGame: player.guessedGame,
     streak: player.streak,
+    afk: !!player.afk,
+    away: !!player.away,
     color: COLORS[player.username] || DEFAULT_COLOR
   }));
 }
@@ -303,7 +305,7 @@ function endRound(roomCode, context) {
   const { lobbies, users, updateUserStats, saveSongs } = context;
   const lobby = lobbies[roomCode];
   if (!lobby) return;
-  const everyone = Object.values(lobby.players);
+  const everyone = Object.values(lobby.players).filter(p => !p.away);
   const heard = (lobby.puzzle ? lobby.puzzle.boards.map(board => board.song) : lobby.bomb || lobby.impostor || lobby.hoops || lobby.rasca ? [] : [lobby.currentSong]).filter(Boolean);
   for (const played of heard) {
     played.plays = (played.plays || 0) + 1;
@@ -404,8 +406,8 @@ function runCountdown(roomCode, context, from) {
 }
 
 function minigameTally(lobby, due = false) {
-  const votes = [...(lobby.minigameVotes || [])].filter(id => lobby.players[id]).length;
-  return { votes, needed: Math.floor(Object.keys(lobby.players).length / 2) + 1, due };
+  const votes = [...(lobby.minigameVotes || [])].filter(id => lobby.players[id] && !lobby.players[id].afk).length;
+  return { votes, needed: Math.floor(Object.values(lobby.players).filter(p => !p.afk).length / 2) + 1, due };
 }
 
 function minigameCount(roomCode, lobby, voter) {
@@ -435,15 +437,16 @@ function queueNext(roomCode, context, from, wait = 0) {
   const { lobbies, getRandomSong } = context;
   const lobby = lobbies[roomCode];
   if (!lobby || !lobby.autoPlayActive || lobby.paused) return;
-  const crowd = new Set(Object.values(lobby.players).map(p => p.username)).size;
-  let kind = lobby.minigameDue || Math.random() < SPECIAL_CHANCE ? nextKind(lobby, crowd) : null;
+  const active = Object.values(lobby.players).filter(p => !p.afk);
+  const crowd = new Set(active.map(p => p.username)).size;
+  let kind = crowd && (lobby.minigameDue || Math.random() < SPECIAL_CHANCE) ? nextKind(lobby, crowd) : null;
   let song = kind === 'minecraft' ? getRandomSong(lobby.recentSongs, s => s.minecraft) : null;
   if (!song) {
     if (kind === 'minecraft') kind = null;
     song = getRandomSong(lobby.recentSongs);
   }
-  const others = Object.values(lobby.players).filter(p => p.username && p.username !== lobby.lastDj);
-  const dj = kind === 'scratch' ? others[Math.floor(Math.random() * others.length)] || Object.values(lobby.players).find(p => p.username) : null;
+  const others = active.filter(p => p.username && p.username !== lobby.lastDj);
+  const dj = kind === 'scratch' ? others[Math.floor(Math.random() * others.length)] || active.find(p => p.username) : null;
   if (kind === 'scratch' && !dj) kind = null;
   lobby.upNext = song ? { song, reversed: null } : null;
   if (!song || !kind) return runCountdown(roomCode, context, from);
@@ -556,7 +559,7 @@ function startNextRound(roomCode, context) {
 }
 
 function speakerAnswer(lobby) {
-  const ranked = Object.values(lobby.players).sort((a, b) => (b.followed || 0) - (a.followed || 0));
+  const ranked = Object.values(lobby.players).filter(p => !p.away).sort((a, b) => (b.followed || 0) - (a.followed || 0));
   const best = ranked[0] && ranked[0].followed > 0 ? ranked[0] : null;
   if (best) best.score += 1;
   lobby.follower = best;
@@ -573,7 +576,7 @@ function whichGame(game) {
 }
 
 function newPuzzle(lobby, song, { getRandomSong, generateAudioToken }) {
-  const players = Object.values(lobby.players).filter((player, i, all) => player.username && all.findIndex(other => other.username === player.username) === i);
+  const players = Object.values(lobby.players).filter((player, i, all) => player.username && !player.away && all.findIndex(other => other.username === player.username) === i);
   const boards = players.map((player, i) => {
     const mine = i ? getRandomSong(lobby.recentSongs) || song : song;
     if (i) lobby.recentSongs.push(mine.file);
@@ -599,13 +602,14 @@ const hoopsView = (lobby, username) => {
   const shot = lobby.hoops[username] || {};
   return { time: HOOPS_TIME, left: Math.max(0, lobby.roundStartTime + HOOPS_TIME - Date.now()), right: shot.right || 0, token: shot.live ? shot.token : null, at: shot.live ? Date.now() - shot.at : 0 };
 };
-const hoopsList = lobby => Object.values(lobby.players).filter((player, i, all) => player.username && all.findIndex(other => other.username === player.username) === i).map((player) => {
+const hoopsList = lobby => Object.values(lobby.players).filter((player, i, all) => player.username && !player.away && all.findIndex(other => other.username === player.username) === i).map((player) => {
   const { log = [], right: got = 0 } = hoopsShot(lobby, player) || {};
   const songs = log.map(({ song, right }) => `<span style="color:${right ? '#1a8a1a' : '#888'}">${right ? '&#x2714;' : '&#x2718;'} ${escapeHtml(`${song.game} - ${song.song}`)}</span>`);
   return `${nameHtml(player.name)}: ${log.length} ${log.length === 1 ? 'canasta' : 'canastas'}, ${got} ${got === 1 ? 'adivinada' : 'adivinadas'}${songs.length ? `<br>${songs.join('<br>')}` : ''}`;
 });
 const songOf = (lobby, player) => (puzzleBoard(lobby, player) || {}).song || impostorSong(lobby, player) || (hoopsShot(lobby, player) || {}).song || lobby.currentSong;
-const sitsOut = (lobby, player) => (!!lobby.scratch && lobby.scratch.dj === player.username) || (!!lobby.puzzle && !puzzleBoard(lobby, player)) || !!lobby.bomb || !!lobby.impostor || !!lobby.hoops || !!lobby.rasca;
+const here = (lobby, username) => Object.values(lobby.players).some(player => player.username === username && !player.away);
+const sitsOut = (lobby, player) => !!player.away || (!!lobby.scratch && lobby.scratch.dj === player.username) || (!!lobby.puzzle && !puzzleBoard(lobby, player)) || !!lobby.bomb || !!lobby.impostor || !!lobby.hoops || !!lobby.rasca;
 const rascaView = (lobby) => {
   const { cards, open } = lobby.rasca;
   return { card: cards.length + (open ? 1 : 0), of: RASCA_CARDS, time: RASCA_TIME, token: open ? lobby.currentAudioToken : null, at: Date.now() - lobby.roundStartTime, winners: cards.map(card => card.winner) };
@@ -614,7 +618,7 @@ const rascaView = (lobby) => {
 function puzzleEveryone(roomCode, context) {
   const lobby = context.lobbies[roomCode];
   const puzzle = lobby && lobby.puzzle;
-  const playing = puzzle ? puzzle.boards.filter(board => Object.values(lobby.players).some(player => player.username === board.username)) : [];
+  const playing = puzzle ? puzzle.boards.filter(board => here(lobby, board.username)) : [];
   if (playing.length && playing.every(board => board.solved)) closePuzzle(roomCode, context, puzzle);
 }
 
@@ -625,8 +629,19 @@ function remember(lobby, player) {
     score, streak, hintPoints,
     savedAt: Date.now(),
     round: lobby.roundActive ? lobby.roundStartTime : null,
-    state: { guessedGame, gotSuperSonic, usedHintThisRound, roundPoints, guessTime, bet, got }
+    afk: !!player.afk,
+    state: { guessedGame, gotSuperSonic, usedHintThisRound, roundPoints, guessTime, bet, got, away: !!player.away }
   });
+}
+
+function setAfk(roomCode, context, player) {
+  const lobby = context.lobbies[roomCode];
+  player.afk = !player.afk;
+  if (player.afk || !lobby.roundActive) player.away = player.afk;
+  _io.to(roomCode).emit('sqrrrMessage', { message: `${nameHtml(player.name)} ${player.afk ? 'está AFK' : player.away ? 'ha vuelto y juega en la siguiente ronda' : 'ha vuelto'}`, isBold: true });
+  _io.to(roomCode).emit('playerList', getPlayerList(context.lobbies, roomCode));
+  if (player.afk) departed(roomCode, context, player);
+  else minigameCount(roomCode, lobby);
 }
 
 function departed(roomCode, context, player) {
@@ -644,7 +659,7 @@ function departed(roomCode, context, player) {
     }, IMPOSTOR_GRACE);
   }
   minigameCount(roomCode, lobby);
-  if (!lobby.roundActive || !lobby.scratch || lobby.scratch.dj !== player.username || !players.length || players.some(other => other.username === player.username)) return;
+  if (!lobby.roundActive || !lobby.scratch || lobby.scratch.dj !== player.username || !players.length || here(lobby, player.username)) return;
   _io.to(roomCode).emit('sqrrrMessage', { message: `${nameHtml(player.name)} era el DJ y se ha ido`, isBold: true });
   lobby.scratch.left = true;
   clearTimeout(lobby.roundTimeout);
@@ -692,7 +707,7 @@ const bombLive = (roomCode, context, bomb) => {
 };
 
 const seated = lobby => Object.values(lobby.players)
-  .filter((player, i, all) => player.username && all.findIndex(other => other.username === player.username) === i)
+  .filter((player, i, all) => player.username && !player.away && all.findIndex(other => other.username === player.username) === i)
   .map(player => ({ username: player.username, name: player.name, avatar: player.profilePicture }));
 
 function newBomb(lobby) {
@@ -793,7 +808,7 @@ function bombBlow(roomCode, context, bomb) {
 
 function bombLeft(roomCode, context, bomb, username) {
   if (!bombLive(roomCode, context, bomb) || bomb.out.includes(username) || !bomb.order.some(seat => seat.username === username)) return;
-  if (Object.values(context.lobbies[roomCode].players).some(player => player.username === username)) return;
+  if (here(context.lobbies[roomCode], username)) return;
   bomb.out.push(username);
   _io.to(roomCode).emit('bombOut', { username });
   if (bombAlive(bomb).length < 2) return bombEnd(roomCode, context, bomb);
@@ -911,7 +926,7 @@ function impostorPhase(roomCode, context, round, phase, next) {
 
 function impostorMove(roomCode, context, round) {
   if (!impostorLive(roomCode, context, round)) return;
-  const here = round.order.filter(seat => round.away[seat.username] || Object.values(context.lobbies[roomCode].players).some(player => player.username === seat.username));
+  const here = round.order.filter(seat => round.away[seat.username] || here(context.lobbies[roomCode], seat.username));
   if (!here.length) {
     clearTimeout(round.timer);
     return endRound(roomCode, context);
@@ -965,6 +980,7 @@ function beginRound(roomCode, context, song, reversed, speaker, dj, puzzle, bomb
   }
 
   Object.values(lobby.players).forEach(player => {
+    player.away = !!player.afk;
     player.guessedGame = false;
     player.gotSuperSonic = false;
     player.usedHintThisRound = false;
@@ -974,7 +990,7 @@ function beginRound(roomCode, context, song, reversed, speaker, dj, puzzle, bomb
     player.got = [];
   });
 
-  lobby.scratch = dj && Object.values(lobby.players).some(p => p.username === dj) ? { dj } : null;
+  lobby.scratch = dj && here(lobby, dj) ? { dj } : null;
   if (lobby.scratch) lobby.lastDj = dj;
   lobby.puzzle = puzzle ? newPuzzle(lobby, song, context) : null;
   lobby.bomb = bomb ? newBomb(lobby) : null;
@@ -1028,6 +1044,7 @@ function beginRound(roomCode, context, song, reversed, speaker, dj, puzzle, bomb
       _io.to(id).emit('roundStart', { ...start, audioToken: view.token, recordTime: null, impostor: view });
     }
   } else _io.to(roomCode).emit('roundStart', lobby.puzzle ? { ...start, puzzle: puzzleView(lobby.puzzle, 0) } : start);
+  _io.to(roomCode).emit('playerList', getPlayerList(lobbies, roomCode));
 
   if (lobby.bomb) bombArm(roomCode, context, lobby.bomb);
   else if (lobby.rasca) rascaArm(roomCode, context);
@@ -1092,14 +1109,14 @@ function setupHandlers(io, socket, context) {
   socket.on('vgmSpeakerScore', (value) => {
     const lobby = lobbies[getCurrentRoom()];
     const player = lobby && lobby.players[socket.id];
-    if (player && lobby.roundActive && lobby.speaker) player.followed = Math.min(1, Math.max(0, +value || 0));
+    if (player && !player.away && lobby.roundActive && lobby.speaker) player.followed = Math.min(1, Math.max(0, +value || 0));
   });
 
   socket.on('voteMinigame', () => {
     const room = getCurrentRoom();
     const lobby = lobbies[room];
     const player = lobby && lobby.players[socket.id];
-    if (!player || !lobby.autoPlayActive || lobby.minigameDue) return;
+    if (!player || player.afk || !lobby.autoPlayActive || lobby.minigameDue) return;
     lobby.minigameVotes = lobby.minigameVotes || new Set();
     if (lobby.minigameVotes.has(socket.id)) return;
     lobby.minigameVotes.add(socket.id);
@@ -1115,7 +1132,8 @@ function setupHandlers(io, socket, context) {
 
   const myPuzzle = () => {
     const lobby = lobbies[getCurrentRoom()];
-    const board = lobby && lobby.roundActive && lobby.puzzle && !lobby.puzzle.done ? puzzleBoard(lobby, lobby.players[socket.id]) : null;
+    const player = lobby && lobby.players[socket.id];
+    const board = player && !player.away && lobby.roundActive && lobby.puzzle && !lobby.puzzle.done ? puzzleBoard(lobby, player) : null;
     return board && !board.solved ? board : null;
   };
 
@@ -1128,7 +1146,7 @@ function setupHandlers(io, socket, context) {
   socket.on('hoopScore', () => {
     const lobby = lobbies[getCurrentRoom()];
     const player = lobby && lobby.players[socket.id];
-    if (!player || !player.username || !lobby.roundActive || !lobby.hoops || (hoopsShot(lobby, player) || {}).live) return;
+    if (!player || !player.username || player.away || !lobby.roundActive || !lobby.hoops || (hoopsShot(lobby, player) || {}).live) return;
     const song = context.getRandomSong(lobby.recentSongs, one => !one.minecraft) || lobby.currentSong;
     lobby.recentSongs.push(song.file);
     while (lobby.recentSongs.length > 200) lobby.recentSongs.shift();
@@ -1143,7 +1161,7 @@ function setupHandlers(io, socket, context) {
     const room = getCurrentRoom();
     const lobby = lobbies[room];
     const player = lobby && lobby.players[socket.id];
-    if (!player || !player.username || !lobby.roundActive || !lobby.hoops) return;
+    if (!player || !player.username || player.away || !lobby.roundActive || !lobby.hoops) return;
     socket.to(room).emit('hoopBall', ball ? { username: player.username, x: +ball.x || 0, y: +ball.y || 0, vx: +ball.vx || 0, vy: +ball.vy || 0, shot: !!ball.shot } : { username: player.username, gone: true });
   });
 
@@ -1152,7 +1170,7 @@ function setupHandlers(io, socket, context) {
     const lobby = lobbies[room];
     const player = lobby && lobby.players[socket.id];
     const shot = lobby && lobby.roundActive && hoopsShot(lobby, player);
-    if (!shot || !shot.live || typeof guess !== 'string') return;
+    if (!shot || !shot.live || player.away || typeof guess !== 'string') return;
     const song = shot.song;
     guess = guess.slice(0, 100);
     if (!matchesSong(guess, song)) {
@@ -1170,7 +1188,7 @@ function setupHandlers(io, socket, context) {
     const room = getCurrentRoom();
     const lobby = lobbies[room];
     const player = lobby && lobby.players[socket.id];
-    if (!player || !lobby.roundActive || !lobby.rasca || !lobby.rasca.open || typeof guess !== 'string') return;
+    if (!player || player.away || !lobby.roundActive || !lobby.rasca || !lobby.rasca.open || typeof guess !== 'string') return;
     const song = lobby.currentSong;
     guess = guess.slice(0, 100);
     if (!matchesSong(guess, song)) {
@@ -1214,7 +1232,7 @@ function setupHandlers(io, socket, context) {
     const lobby = lobbies[getCurrentRoom()];
     const round = lobby && lobby.roundActive && lobby.impostor;
     const username = getLoggedInUsername();
-    return round && round.phase === phase && round.order.some(seat => seat.username === username) ? { lobby, round, username } : {};
+    return round && round.phase === phase && here(lobby, username) && round.order.some(seat => seat.username === username) ? { lobby, round, username } : {};
   };
 
   socket.on('impostorWord', (word) => {
@@ -1306,6 +1324,8 @@ function setupHandlers(io, socket, context) {
       guessedGame: false,
       gotSuperSonic: false,
       streak: restoredStreak,
+      afk: !!(savedData && savedData.afk),
+      away: !!(savedData && savedData.afk),
       fontSettings: { size: 13, color: '#000000', nameColor: '#0000ff', effect: 'none' },
       closeGuesses: []
     };
@@ -1442,6 +1462,11 @@ function setupHandlers(io, socket, context) {
 
     const lobby = lobbies[currentRoom];
 
+    if (guess.trim().toLowerCase() === '/afk') {
+      if (lobby.players[socket.id]) setAfk(currentRoom, context, lobby.players[socket.id]);
+      return;
+    }
+
     if (!lobby.roundActive || !lobby.currentSong) {
       const player = lobby.players[socket.id];
       if (!player) return;
@@ -1487,6 +1512,13 @@ function setupHandlers(io, socket, context) {
 
     const player = lobby.players[socket.id];
     if (!player) return;
+
+    if (player.away) {
+      const secret = [lobby.currentSong, lobby.impostor && lobby.impostor.other, ...(lobby.puzzle ? lobby.puzzle.boards.map(board => board.song) : [])].some(song => spoils(guess, song));
+      if (!secret) addToChatHistory(currentRoom, { sender: player.name, message: guess, type: 'chat' });
+      (secret ? socket : io.to(currentRoom)).emit('gameChatMessage', chatPayload(player, guess));
+      return;
+    }
 
     if (lobby.bomb) {
       const bomb = lobby.bomb;
@@ -1568,7 +1600,7 @@ function setupHandlers(io, socket, context) {
         }
         let sonicStep = null;
         if (sonicType) {
-          const everyone = Object.values(lobby.players);
+          const everyone = Object.values(lobby.players).filter(p => !p.away);
           lobby.sonicCount = (lobby.sonicCount || 0) + 1;
           sonicStep = everyone.length > 1 && everyone.every(p => p.guessedGame) ? 'all' : Math.min(lobby.sonicCount, 6);
         }
@@ -1752,14 +1784,14 @@ function setupHandlers(io, socket, context) {
     const lobby = lobbies[currentRoom];
     const player = lobby.players[socket.id];
 
-    if (!player || !lobby.roundActive || lobby.isExtended || lobby.backwards || lobby.speaker || lobby.scratch || lobby.puzzle || lobby.bomb || lobby.impostor || lobby.hoops || lobby.rasca) return;
+    if (!player || player.away || !lobby.roundActive || lobby.isExtended || lobby.backwards || lobby.speaker || lobby.scratch || lobby.puzzle || lobby.bomb || lobby.impostor || lobby.hoops || lobby.rasca) return;
 
     const elapsed = Date.now() - lobby.roundStartTime;
     if (elapsed >= 22000) return;
 
     lobby.extendVotes.add(socket.id);
 
-    const totalPlayers = Object.keys(lobby.players).length;
+    const totalPlayers = Object.values(lobby.players).filter(p => !p.away).length;
     const votesNeeded = Math.ceil(totalPlayers / 2);
     const currentVotes = lobby.extendVotes.size;
 

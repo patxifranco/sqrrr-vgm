@@ -63,6 +63,34 @@
   text-overflow: ellipsis;
 }
 
+.msn-player-list li.afk {
+  opacity: 0.55;
+}
+
+.player-afk {
+  font-size: 10px;
+  font-weight: 700;
+  color: #5d6a8c;
+}
+
+#vgm-stage.afk .vgm-hoops canvas,
+#vgm-stage.afk .vgm-puzzle.mine:not(.vgm-hoops):not(.vgm-rasca) {
+  pointer-events: none;
+}
+
+#vgm-stage.afk .hoops-ask {
+  display: none;
+}
+
+#vgm-stage.afk .vgm-puzzle.mine .puzzle-head span {
+  font-size: 0;
+}
+
+#vgm-stage.afk .vgm-puzzle.mine .puzzle-head span::after {
+  content: 'Estás AFK. Escribe /afk para volver';
+  font-size: 17px;
+}
+
 .wm9 .wm9-tab {
   position: absolute;
   z-index: 3;
