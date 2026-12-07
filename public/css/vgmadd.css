@@ -27,6 +27,7 @@
 .va-src-ico .tl-ico { width: 20px; height: 20px; }
 .va-src { display: flex; align-items: center; gap: 10px; background: transparent; border: 0; color: #7f8ea8; padding: 2px 6px; min-width: 0; min-height: 0; box-shadow: none; }
 .va-src-side { display: flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 700; }
+.va-src[hidden] { display: none; }
 .va-src[data-src="kh"] .kh { color: #14306a; }
 .va-src[data-src="yt"] .yt { color: #d21f1f; }
 .va-src-side b { color: #2f6fc4; min-width: 12px; }

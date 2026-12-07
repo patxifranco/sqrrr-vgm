@@ -256,11 +256,11 @@ function setupHandlers(io, socket, { getLoggedInUsername, getUser, songs, addedS
     sendMine();
   });
 
-  socket.on('vaSearch', async ({ q } = {}) => {
+  socket.on('vaSearch', async ({ q, kh: wanted } = {}) => {
     const query = String(q || '').trim().slice(0, 100);
     if (!getLoggedInUsername() || !query) return;
     const [kh, yt] = await Promise.all([
-      tl.searchAlbums(query).catch(e => { warn('VGMADD', 'khinsider search failed', e.message); return { results: [], down: true }; }),
+      !wanted ? { results: [] } : tl.searchAlbums(query).catch(e => { warn('VGMADD', 'khinsider search failed', e.message); return { results: [], down: true }; }),
       tl.ytSearchAll(query + ' ost').catch(e => { warn('VGMADD', 'youtube search failed', e.message); return []; })
     ]);
     socket.emit('vaResults', { q: query, kh: kh.results, yt, khDown: !!kh.down });

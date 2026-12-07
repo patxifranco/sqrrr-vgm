@@ -14,7 +14,7 @@ const SRC_ICON = {
 $('va-src').querySelector('.kh .va-src-ico').innerHTML = SRC_ICON.kh;
 $('va-src').querySelector('.yt .va-src-ico').innerHTML = SRC_ICON.yt;
 const audio = $('va-audio');
-let src = 'kh', results = null, album = null, track = null, trackIndex = -1, busy = false;
+let src = $('va-src').dataset.src, results = null, album = null, track = null, trackIndex = -1, busy = false;
 let actx = null, analyser = null, freq = null, visAngle = 0;
 const vis = $('va-vis'), vctx = vis.getContext('2d');
 
@@ -125,7 +125,7 @@ function pickTrack(i) {
 socket.on('vaResults', (data) => {
   results = data;
   loading(null);
-  status(`${data.khDown ? 'khinsider no responde ahora' : `${data.kh.length} en khinsider`} · ${data.yt.length} en YouTube para "${data.q}"`);
+  status($('va-src').hidden ? `${data.yt.length} resultados para "${data.q}"` : `${data.khDown ? 'khinsider no responde ahora' : `${data.kh.length} en khinsider`} · ${data.yt.length} en YouTube para "${data.q}"`);
   if (!data.kh.length && data.yt.length) $('va-src').dataset.src = src = 'yt';
   renderResults();
 });
@@ -185,7 +185,7 @@ function search() {
   $('va-results').innerHTML = '';
   show('results');
   loading(`Buscando "${q}"...`);
-  socket.emit('vaSearch', { q });
+  socket.emit('vaSearch', { q, kh: !$('va-src').hidden });
 }
 $('va-go').addEventListener('click', search);
 $('va-q').addEventListener('keydown', e => { if (e.key === 'Enter' && document.querySelector('.wmp-lib').dataset.view !== 'mine') search(); });
