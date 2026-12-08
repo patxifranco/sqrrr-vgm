@@ -1161,7 +1161,7 @@ function setupHandlers(io, socket, context) {
     const room = getCurrentRoom();
     const lobby = lobbies[room];
     const player = lobby && lobby.players[socket.id];
-    if (!player || !player.username || player.away || !lobby.roundActive || !lobby.hoops) return;
+    if (!player || !player.username || !lobby.roundActive || !lobby.hoops) return;
     socket.to(room).emit('hoopBall', ball ? { username: player.username, x: +ball.x || 0, y: +ball.y || 0, vx: +ball.vx || 0, vy: +ball.vy || 0, shot: !!ball.shot } : { username: player.username, gone: true });
   });
 

@@ -106,6 +106,7 @@ function score(ball) {
     sound(clip, SWISH_LEVEL * (ball.mine ? 1 : FAINT));
   });
   if (!ball.mine) return;
+  if (stage.classList.contains('afk')) return void (state = 'aim');
   state = 'wait';
   vgmHoops.send('hoopScore');
 }
