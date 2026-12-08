@@ -926,13 +926,13 @@ function impostorPhase(roomCode, context, round, phase, next) {
 
 function impostorMove(roomCode, context, round) {
   if (!impostorLive(roomCode, context, round)) return;
-  const here = round.order.filter(seat => round.away[seat.username] || here(context.lobbies[roomCode], seat.username));
-  if (!here.length) {
+  const present = round.order.filter(seat => round.away[seat.username] || here(context.lobbies[roomCode], seat.username));
+  if (!present.length) {
     clearTimeout(round.timer);
     return endRound(roomCode, context);
   }
-  if (round.phase === 'words' && here.every(seat => round.words[seat.username])) impostorReveal(roomCode, context, round);
-  else if (round.phase === 'vote' && here.every(seat => round.votes[seat.username])) impostorTally(roomCode, context, round);
+  if (round.phase === 'words' && present.every(seat => round.words[seat.username])) impostorReveal(roomCode, context, round);
+  else if (round.phase === 'vote' && present.every(seat => round.votes[seat.username])) impostorTally(roomCode, context, round);
 }
 
 function impostorReveal(roomCode, context, round) {
