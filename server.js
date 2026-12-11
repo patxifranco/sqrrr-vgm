@@ -678,6 +678,7 @@ io.on('connection', (socket) => {
     addToChatHistory,
     clearChatHistoryForRoom,
     removeFromChatHistory: (id) => dropFromChatHistory(msg => msg.id === id),
+    getSongs: () => songs,
     getRandomSong,
     generateAudioToken,
     saveSongs

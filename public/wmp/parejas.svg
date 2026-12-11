@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 132 132">
+  <defs>
+    <linearGradient id="case" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#4c63bd"/>
+      <stop offset="1" stop-color="#17225a"/>
+    </linearGradient>
+    <linearGradient id="spine" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#f6f8fd"/>
+      <stop offset="1" stop-color="#9aa6c4"/>
+    </linearGradient>
+    <linearGradient id="gloss" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.5"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="bar" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#d9ffd4"/>
+      <stop offset="0.45" stop-color="#5dff4f"/>
+      <stop offset="1" stop-color="#1f9a17"/>
+    </linearGradient>
+  </defs>
+  <g transform="rotate(-10 46 62)">
+    <rect x="10" y="26" width="72" height="72" rx="6" fill="url(#case)" stroke="#55627f" stroke-width="2.4"/>
+    <rect x="12.4" y="28.4" width="67.2" height="67.2" rx="4.4" fill="none" stroke="#dfe6f8" stroke-width="2"/>
+    <rect x="14" y="30" width="8" height="64" rx="2" fill="url(#spine)"/>
+    <rect x="24" y="30" width="54" height="30" rx="3" fill="url(#gloss)"/>
+    <text x="50" y="82" text-anchor="middle" font-family="Tahoma, Verdana, sans-serif" font-size="50" font-weight="700" fill="#c3e0f2">?</text>
+  </g>
+  <g transform="rotate(9 86 72)">
+    <rect x="50" y="36" width="72" height="72" rx="6" fill="url(#case)" stroke="#55627f" stroke-width="2.4"/>
+    <rect x="52.4" y="38.4" width="67.2" height="67.2" rx="4.4" fill="none" stroke="#dfe6f8" stroke-width="2"/>
+    <rect x="54" y="40" width="8" height="64" rx="2" fill="url(#spine)"/>
+    <rect x="64" y="40" width="54" height="30" rx="3" fill="url(#gloss)"/>
+    <text x="90" y="92" text-anchor="middle" font-family="Tahoma, Verdana, sans-serif" font-size="50" font-weight="700" fill="#c3e0f2">?</text>
+  </g>
+  <g>
+    <rect x="18" y="104" width="7" height="14" rx="1.5" fill="url(#bar)" stroke="#0a1030" stroke-width="1"/>
+    <rect x="28" y="96" width="7" height="22" rx="1.5" fill="url(#bar)" stroke="#0a1030" stroke-width="1"/>
+    <rect x="38" y="108" width="7" height="10" rx="1.5" fill="url(#bar)" stroke="#0a1030" stroke-width="1"/>
+  </g>
+</svg>
