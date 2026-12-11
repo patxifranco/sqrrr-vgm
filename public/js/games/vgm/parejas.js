@@ -165,24 +165,30 @@ export const vgmParejas = {
     });
     round.tiles.forEach((_, id) => place(id));
     stage.append(dim, box);
-    if (view.reveal) this.done({ reveal: view.reveal, solved: view.solved });
+    if (view.reveal) this.done({ reveal: view.reveal, slots: view.slots });
   },
-  done({ reveal, solved }) {
+  done({ reveal, slots }) {
     if (!round || round.open) return;
     round.open = true;
     if (held) round.tiles[held.id].el.classList.remove('held');
     held = null;
     hush();
     mark(null);
-    if (!solved || round.slots.includes(null)) {
-      const taken = {};
-      reveal.forEach(({ pair }, id) => {
-        const slot = pair * 2 + (taken[pair] = (taken[pair] || 0) + 1) - 1;
-        round.tiles[id].slot = slot;
-        round.slots[slot] = id;
-        place(id);
-      });
-    }
+    round.slots = round.slots.map((_, slot) => (slots ? slots[slot] : null));
+    const good = round.docks.map((_, k) => {
+      const [one, two] = [round.slots[k * 2], round.slots[k * 2 + 1]];
+      return one !== null && two !== null && reveal[one].pair === reveal[two].pair;
+    });
+    const rest = round.docks.map((_, pair) => pair).filter(pair => !good.some((ok, k) => ok && reveal[round.slots[k * 2]].pair === pair));
+    good.forEach((ok, k) => {
+      if (ok) return;
+      const pair = rest.shift();
+      reveal.map((info, id) => id).filter(id => reveal[id].pair === pair).forEach((id, side) => { round.slots[k * 2 + side] = id; });
+    });
+    round.slots.forEach((id, slot) => {
+      round.tiles[id].slot = slot;
+      place(id);
+    });
     reveal.forEach(({ game, song, cover }, id) => {
       const { el } = round.tiles[id], art = el.querySelector('img');
       el.title = `${game} - ${song}`;
@@ -194,9 +200,11 @@ export const vgmParejas = {
     round.docks.forEach((dock, k) => {
       dock.firstChild.textContent = reveal[round.slots[k * 2]].game;
       dock.firstChild.title = dock.firstChild.textContent;
+      dock.classList.add(good[k] ? 'good' : 'bad');
     });
-    round.head.textContent = solved ? 'Parejas completas' : 'Así iban las parejas';
-    round.box.classList.add('done', solved ? 'solved' : 'late');
+    const won = good.filter(Boolean).length;
+    round.head.textContent = `Tenías ${won} de ${good.length} parejas bien`;
+    round.box.classList.add('done');
   },
   stop() {
     if (!round) return;

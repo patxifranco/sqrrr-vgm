@@ -1190,7 +1190,7 @@ vgmRasca.send = (name, data) => socketManager.emit(name, data);
 vgmParejas.send = (name, data) => socketManager.emit(name, data);
 socketManager.on('parejasDone', (result) => {
   vgmParejas.done(result);
-  if (result.solved) audioManager.play('correct', { volume: 0.8 });
+  if (result.won) audioManager.play('correct', { volume: 0.8 });
 });
 socketManager.on('rascaCard', (view) => {
   restoreVolume();
