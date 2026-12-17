@@ -646,7 +646,7 @@ const parejasView = (lobby, username) => {
     left: Math.max(0, lobby.roundStartTime + PAREJAS_TIME - Date.now()),
     tokens: round.tiles.map(tile => tile.token),
     slots: board.slots || null,
-    reveal: round.done ? parejasReveal(round) : null
+    reveal: round.done || board.done ? parejasReveal(round) : null
   };
 };
 
@@ -654,20 +654,31 @@ function parejasClose(roomCode, context, round) {
   const lobby = context.lobbies[roomCode];
   if (!lobby || lobby.parejas !== round || !lobby.roundActive || round.done) return;
   round.done = true;
+  clearTimeout(lobby.roundTimeout);
   const reveal = parejasReveal(round), tally = {};
   for (const [id, player] of Object.entries(lobby.players)) {
-    const slots = player.away ? null : (round.boards[player.username] || {}).slots || null;
+    const board = player.away ? {} : round.boards[player.username] || {};
+    const slots = board.slots || null;
     const won = parejasRight(round, slots) * PAREJAS_POINTS;
+    if (board.done) continue;
+    if (player.username && !player.away) tally[player.username] = `${nameHtml(player.name)} ${won / PAREJAS_POINTS} de ${PAREJAS_PAIRS}${won ? ` (+${won})` : ''}`;
     player.score += won;
     player.roundPoints += won;
-    if (player.username && !player.away) tally[player.username] = `${nameHtml(player.name)} ${won / PAREJAS_POINTS} de ${PAREJAS_PAIRS}${won ? ` (+${won})` : ''}`;
     _io.to(id).emit('parejasDone', { reveal, slots, won });
   }
-  _io.to(roomCode).emit('sqrrrMessage', { message: `Parejas: ${Object.values(tally).join(', ')}`, isBold: true });
+  if (Object.keys(tally).length) _io.to(roomCode).emit('sqrrrMessage', { message: `Parejas: ${Object.values(tally).join(', ')}`, isBold: true });
   _io.to(roomCode).emit('playerList', getPlayerList(context.lobbies, roomCode));
   lobby.roundTimeout = setTimeout(() => {
     if (context.lobbies[roomCode] === lobby && lobby.parejas === round && lobby.roundActive) endRound(roomCode, context);
   }, PAREJAS_HOLD);
+}
+
+function parejasEveryone(roomCode, context) {
+  const lobby = context.lobbies[roomCode];
+  const round = lobby && lobby.roundActive && lobby.parejas;
+  if (!round || round.done) return;
+  const playing = Object.values(lobby.players).filter(player => player.username && !player.away);
+  if (playing.length && playing.every(player => (round.boards[player.username] || {}).done)) parejasClose(roomCode, context, round);
 }
 
 function puzzleEveryone(roomCode, context) {
@@ -702,7 +713,10 @@ function setAfk(roomCode, context, player) {
 function departed(roomCode, context, player) {
   const lobby = context.lobbies[roomCode];
   const players = Object.values(lobby.players);
-  setTimeout(() => puzzleEveryone(roomCode, context), PUZZLE_GRACE);
+  setTimeout(() => {
+    puzzleEveryone(roomCode, context);
+    parejasEveryone(roomCode, context);
+  }, PUZZLE_GRACE);
   const bomb = lobby.bomb;
   if (bomb) setTimeout(() => bombLeft(roomCode, context, bomb, player.username), BOMB_GRACE);
   const cast = lobby.impostor;
@@ -1271,7 +1285,18 @@ function setupHandlers(io, socket, context) {
     if (!player || !player.username || player.away || !round || round.done || !Array.isArray(slots) || slots.length !== round.tiles.length) return;
     const placed = slots.filter(id => id !== null);
     if (!placed.every(id => Number.isInteger(id) && id >= 0 && id < slots.length) || new Set(placed).size !== placed.length) return;
-    round.boards[player.username] = { slots };
+    const board = round.boards[player.username] || (round.boards[player.username] = {});
+    if (board.done) return;
+    board.slots = slots;
+    if (parejasRight(round, slots) < PAREJAS_PAIRS) return;
+    board.done = true;
+    const won = PAREJAS_PAIRS * PAREJAS_POINTS;
+    player.score += won;
+    player.roundPoints += won;
+    socket.emit('parejasDone', { reveal: parejasReveal(round), slots, won });
+    io.to(room).emit('sqrrrMessage', { message: `${nameHtml(player.name)} ha juntado las parejas en ${(roundClock(Date.now() - lobby.roundStartTime) / 1000).toFixed(2)} segundos. +${won}`, isBold: true });
+    io.to(room).emit('playerList', getPlayerList(lobbies, room));
+    parejasEveryone(room, context);
   });
 
   socket.on('hoopSkip', () => {

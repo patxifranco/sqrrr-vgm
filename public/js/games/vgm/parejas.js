@@ -203,7 +203,7 @@ export const vgmParejas = {
       dock.classList.add(good[k] ? 'good' : 'bad');
     });
     const won = good.filter(Boolean).length;
-    round.head.textContent = `Tenías ${won} de ${good.length} parejas bien`;
+    round.head.textContent = won === good.length ? 'Parejas completas' : `Tenías ${won} de ${good.length} parejas bien`;
     round.box.classList.add('done');
   },
   stop() {
