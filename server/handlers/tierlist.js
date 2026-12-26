@@ -292,11 +292,28 @@ const ytStreams = new Map();
 async function ytStreamUrl(id) {
   const c = ytStreams.get(id);
   if (c && c.expires > Date.now()) return c.url;
-  const url = (await ytdlp(['-f', 'bestaudio[ext=m4a]/bestaudio', '-g', `https://www.youtube.com/watch?v=${id}`])).trim().split('\n')[0];
-  if (!/^https:\/\//.test(url)) throw new Error('no stream url');
+  let url, whole = false;
+  for (let tries = 0; tries < YT_TRIES && !whole; tries++) {
+    url = (await ytdlp(['-f', 'bestaudio[ext=m4a]/bestaudio', '-g', `https://www.youtube.com/watch?v=${id}`])).trim().split('\n')[0];
+    if (!/^https:\/\//.test(url)) throw new Error('no stream url');
+    whole = await ytWhole(url);
+  }
+  if (!whole) { warn('TIERLIST', 'youtube only serves the start of', id); return url; }
   const exp = Number((url.match(/[?&]expire=(\d+)/) || [])[1]) * 1000;
   ytStreams.set(id, { url, expires: (exp || Date.now() + 3600e3) - 600e3 });
   return url;
+}
+const YT_TRIES = 4;
+async function ytWhole(url) {
+  const size = Number((url.match(/[?&]clen=(\d+)/) || [])[1]);
+  if (!size) return true;
+  try {
+    const r = await fetch(url, { headers: { 'User-Agent': FETCH_OPTS.headers['User-Agent'], range: `bytes=${size - 2}-${size - 1}` }, signal: AbortSignal.timeout(10000) });
+    if (r.body) r.body.cancel().catch(() => {});
+    return r.status !== 403;
+  } catch (e) {
+    return true;
+  }
 }
 
 const TM = 'https://tiermaker.com';
