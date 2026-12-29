@@ -1,5 +1,7 @@
 const fs = require('fs');
 const path = require('path');
+const os = require('os');
+const crypto = require('crypto');
 const { spawn } = require('child_process');
 const tl = require('./tierlist');
 const gameInfo = require('../gameinfo');
@@ -8,6 +10,14 @@ const { log, warn } = require('../utils');
 const FFMPEG = process.env.FFMPEG_PATH || 'ffmpeg';
 const AUDIO_DIR = path.join(__dirname, '..', '..', 'public', 'audio');
 fs.mkdirSync(AUDIO_DIR, { recursive: true });
+const UPLOAD_DIR = path.join(os.tmpdir(), 'sqrrr-vgmadd');
+fs.rmSync(UPLOAD_DIR, { recursive: true, force: true });
+fs.mkdirSync(UPLOAD_DIR, { recursive: true });
+const UPLOAD_MAX = 60e6;
+const UPLOAD_LIFE = 2 * 3600e3;
+const UPLOAD_KEEP = 3;
+const UPLOAD_FORMATS = 'mp3,mov,ogg,flac,wav,matroska,aac,asf';
+const UPLOAD_TYPE = /^(audio|video)\/[\w.+-]+$/;
 const CLIP = 41;
 const FADE = 3;
 const PAGE_RE = /^\/game-soundtracks\/album\/[A-Za-z0-9._%-]+\/[^\s"'<>]+$/;
@@ -66,9 +76,9 @@ function deriveSongs(names, game) {
   });
 }
 
-function ffmpegClip(url, start, out, lead = '') {
+function ffmpegClip(url, start, out, lead = '', input = []) {
   return new Promise((resolve, reject) => {
-    const args = ['-y', '-loglevel', 'error', '-ss', String(start), '-i', url, '-vn', '-t', String(CLIP),
+    const args = ['-y', '-loglevel', 'error', ...input, '-ss', String(start), '-i', url, '-vn', '-t', String(CLIP),
       '-af', `${lead}afade=t=out:st=${CLIP - FADE}:d=${FADE}`, '-ar', '44100', '-ac', '2', '-c:a', 'aac', '-b:a', '80k', '-movflags', '+faststart', out];
     const p = spawn(FFMPEG, args);
     let err = '';
@@ -108,6 +118,41 @@ function coverThumb(url) {
     }));
   }
   return thumbs.get(url);
+}
+
+const uploads = new Map();
+function dropUpload(ticket) {
+  const u = uploads.get(ticket);
+  if (!u) return;
+  uploads.delete(ticket);
+  clearTimeout(u.timer);
+  fs.unlink(u.path, () => {});
+}
+function upload(req, res) {
+  const ticket = req.params.ticket, u = uploads.get(ticket);
+  if (!u || u.started) return res.status(404).end();
+  u.started = true;
+  const out = fs.createWriteStream(u.path);
+  let size = 0, failed = 0;
+  const giveUp = code => {
+    if (failed) return;
+    failed = code;
+    req.unpipe(out);
+    out.destroy();
+    dropUpload(ticket);
+    req.resume();
+  };
+  req.on('data', chunk => { size += chunk.length; if (size > UPLOAD_MAX) giveUp(413); });
+  req.on('end', () => { if (failed) res.status(failed).end(); });
+  req.on('close', () => { if (!req.complete) giveUp(400); });
+  out.on('error', () => giveUp(500));
+  out.on('finish', () => { u.done = true; res.json({ ok: true }); });
+  req.pipe(out);
+}
+function uploaded(req, res) {
+  const u = uploads.get(req.params.ticket);
+  if (!u || !u.done) return res.status(404).end();
+  res.sendFile(u.path, { headers: { 'Content-Type': u.type } });
 }
 
 const sessions = new Map();
@@ -266,7 +311,24 @@ function setupHandlers(io, socket, { getLoggedInUsername, getUser, songs, addedS
     socket.emit('vaResults', { q: query, kh: kh.results, yt, khDown: !!kh.down });
   });
 
-  socket.on('vaOpen', async ({ source, id, kind } = {}) => {
+  const myUploads = () => [...uploads].filter(([, u]) => u.sid === socket.id).map(([ticket]) => ticket);
+  socket.on('vaUpload', ({ name, size, type } = {}) => {
+    const username = getLoggedInUsername();
+    if (!username) return;
+    if (!(Number(size) > 0 && Number(size) <= UPLOAD_MAX)) return fail(`El archivo no puede pasar de ${UPLOAD_MAX / 1e6} MB`);
+    for (const old of myUploads().slice(0, 1 - UPLOAD_KEEP)) dropUpload(old);
+    const ticket = crypto.randomBytes(16).toString('hex');
+    uploads.set(ticket, {
+      sid: socket.id, username, path: path.join(UPLOAD_DIR, ticket),
+      name: clean(String(name || '').replace(/\.[A-Za-z0-9]{1,5}$/, '').replace(/_/g, ' ')) || 'Canción',
+      type: UPLOAD_TYPE.test(String(type || '')) ? String(type) : 'application/octet-stream',
+      timer: setTimeout(() => dropUpload(ticket), UPLOAD_LIFE)
+    });
+    socket.emit('vaUploadTicket', { ticket });
+  });
+  socket.on('disconnect', () => myUploads().forEach(dropUpload));
+
+  socket.on('vaOpen', async ({ source, id, kind, title, duration } = {}) => {
     if (!getLoggedInUsername()) return;
     try {
       if (source === 'kh') {
@@ -275,10 +337,18 @@ function setupHandlers(io, socket, { getLoggedInUsername, getUser, songs, addedS
         const songs = deriveSongs(a.songs.map(s => s.name), game);
         socket.emit('vaTracks', { source, id, title: a.title, game, cover: a.covers[0] || null, tracks: a.songs.map((s, i) => ({ name: s.name, song: songs[i], duration: s.duration, page: s.page, disc: s.disc, num: s.num, added: isAdded(s.page, game, songs[i]) })) });
       } else if (source === 'yt') {
-        const l = await tl.ytList(kind === 'video' ? `https://www.youtube.com/watch?v=${String(id)}` : `https://www.youtube.com/playlist?list=${String(id)}`);
+        const known = kind === 'video' && YT_ID.test(String(id)) && String(title || '').slice(0, 200);
+        const l = known
+          ? { title: known, entries: [{ id: String(id), title: known, duration: String(duration || '').slice(0, 10), thumb: `https://i.ytimg.com/vi/${id}/mqdefault.jpg` }] }
+          : await tl.ytList(kind === 'video' ? `https://www.youtube.com/watch?v=${String(id)}` : `https://www.youtube.com/playlist?list=${String(id)}`);
         const game = deriveGame(l.title);
         const songs = deriveSongs(l.entries.map(e => e.title), game);
         socket.emit('vaTracks', { source, id, title: l.title, game, cover: (l.entries[0] || {}).thumb || null, tracks: l.entries.map((e, i) => ({ name: e.title, song: songs[i], duration: e.duration, ytId: e.id, disc: 1, num: i + 1, thumb: e.thumb, added: isAdded(e.id, game, songs[i]) })) });
+      } else if (source === 'up') {
+        const u = uploads.get(String(id));
+        if (!u || !u.done || u.sid !== socket.id) return fail('No se pudo abrir eso');
+        const game = deriveGame(u.name);
+        socket.emit('vaTracks', { source, id, title: u.name, game, cover: null, tracks: [{ name: u.name, song: deriveSongs([u.name], game)[0], duration: '', up: String(id), disc: 1, num: 1, added: false }] });
       }
     } catch (e) { fail('No se pudo abrir eso', e); }
   });
@@ -291,13 +361,14 @@ function setupHandlers(io, socket, { getLoggedInUsername, getUser, songs, addedS
     } catch (e) { fail('No se pudo cargar la canción', e); }
   });
 
-  socket.on('vaSubmit', async ({ source, page, ytId, start, game, song, aliases, cover } = {}) => {
+  socket.on('vaSubmit', async ({ source, page, ytId, up, start, game, song, aliases, cover } = {}) => {
     const username = getLoggedInUsername();
     if (!username) return;
     const gameName = clean(game), songName = clean(song), at = Math.max(0, Math.min(36000, Number(start) || 0));
     if (!gameName || !songName) return fail('Pon el juego y el nombre de la canción');
-    if (source === 'kh' ? !PAGE_RE.test(String(page || '')) : !(source === 'yt' && YT_ID.test(String(ytId || '')))) return fail('Canción no válida');
-    const src = source === 'kh' ? String(page) : String(ytId);
+    const sent = source === 'up' ? uploads.get(String(up || '')) : null;
+    if (source === 'up' ? !(sent && sent.done && sent.username === username) : source === 'kh' ? !PAGE_RE.test(String(page || '')) : !(source === 'yt' && YT_ID.test(String(ytId || '')))) return fail('Canción no válida');
+    const src = sent ? `up:${up}` : source === 'kh' ? String(page) : String(ytId);
     if (isAdded(src, gameName, songName)) return fail('Esa canción ya está en el VGM');
     const file = `${slug(gameName)}-${slug(songName)}.m4a`;
     if (fs.existsSync(path.join(AUDIO_DIR, file))) return fail('Ya hay un archivo con ese nombre');
@@ -305,9 +376,9 @@ function setupHandlers(io, socket, { getLoggedInUsername, getUser, songs, addedS
     try {
       await queued(async () => {
         socket.emit('vaProgress', { message: 'Descargando...' });
-        const url = await tl.resolveMp3(source === 'yt' ? { source: 'yt', ytId } : { source: 'kh', page });
+        const url = sent ? sent.path : await tl.resolveMp3(source === 'yt' ? { source: 'yt', ytId } : { source: 'kh', page });
         socket.emit('vaProgress', { message: 'Recortando y convirtiendo...' });
-        await ffmpegClip(url, at, path.join(AUDIO_DIR, file));
+        await ffmpegClip(url, at, path.join(AUDIO_DIR, file), '', sent ? ['-format_whitelist', UPLOAD_FORMATS] : []);
         const size = fs.statSync(path.join(AUDIO_DIR, file)).size;
         if (size < 20000) { fs.unlinkSync(path.join(AUDIO_DIR, file)); throw new Error('clip too small'); }
         const entry = { id: songs.reduce((m, s) => Math.max(m, s.id || 0), 0) + 1, file, game: gameName, song: songName, aliases: parseAliases(aliases, gameName), addedBy: username, src, start: Math.round(at), cover: COVER_RE.test(String(cover || '')) ? String(cover) : '' };
@@ -317,11 +388,11 @@ function setupHandlers(io, socket, { getLoggedInUsername, getUser, songs, addedS
         socket.emit('vaDone', { song: entry, total: songs.length });
         io.to(VGM_ROOM).emit('sqrrrMessage', { message: `${username} ha añadido una canción al VGM`, isBold: true });
       });
-    } catch (e) { fail('No se pudo añadir: ' + e.message, e); }
+    } catch (e) { fail(/not a bot/.test(e.message) ? 'YouTube no deja descargar al servidor ahora. Descarga la canción por tu cuenta y súbela con "Subir archivo"' : 'No se pudo añadir: ' + e.message, e); }
   });
 }
 
-module.exports = { setupHandlers, ffmpegClip, reverseClip, coverThumb, deriveGame, deriveSongs, CLIP };
+module.exports = { setupHandlers, upload, uploaded, ffmpegClip, reverseClip, coverThumb, deriveGame, deriveSongs, CLIP };
 
 if (require.main === module) {
   const [url, start] = process.argv.slice(2);

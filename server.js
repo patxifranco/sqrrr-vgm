@@ -425,6 +425,8 @@ app.get('/audio-stream/:token', (req, res) => {
 });
 
 app.get('/tierlist/audio', tierlistHandler.audioProxy);
+app.post('/vgmadd/upload/:ticket', vgmAddHandler.upload);
+app.get('/vgmadd/upload/:ticket', vgmAddHandler.uploaded);
 app.post('/tierlist/leave', express.text({ type: '*/*' }), (req, res) => {
   tierlistHandler.leaveById(io, String(req.body || '').trim());
   res.status(204).end();
