@@ -193,6 +193,34 @@ function ytdlp(args, timeout = 45000) {
 
 const YT_EMBED = ['--js-runtimes', 'node', '--extractor-args', 'youtube:player_client=web_embedded'];
 const ytPlayer = (args, timeout) => ytdlp([...YT_EMBED, ...args], timeout).catch(() => ytdlp(args, timeout));
+const YT_PROXY = process.env.YT_PROXY || '';
+const YT_VIA = ['--proxy', YT_PROXY], VIA_IN = ['-http_proxy', YT_PROXY];
+const YT_HLS = ['-f', '93/94/92/91'], HLS_IN = ['-http_persistent', '0', '-seg_max_retry', '3'];
+const YT_FILE = ['-f', 'bestaudio[ext=m4a]/bestaudio/18'];
+const YT_ROUTES = YT_PROXY ? [
+  { get: [...YT_EMBED, ...YT_HLS], input: HLS_IN },
+  { get: [...YT_VIA, ...YT_EMBED, ...YT_HLS], input: [...VIA_IN, ...HLS_IN] },
+  { get: [...YT_VIA, ...YT_EMBED, ...YT_FILE], input: VIA_IN },
+  { get: [...YT_VIA, ...YT_FILE], input: VIA_IN }
+] : [
+  { get: [...YT_EMBED, ...YT_HLS], input: HLS_IN },
+  { get: [...YT_EMBED, ...YT_FILE], input: [] },
+  { get: YT_FILE, input: [] }
+];
+async function ytClip(id, cut) {
+  let failure;
+  for (const [n, route] of YT_ROUTES.entries()) {
+    try {
+      const url = (await ytdlp([...route.get, '-g', `https://www.youtube.com/watch?v=${id}`])).trim().split('\n')[0];
+      if (!/^https:\/\//.test(url)) throw new Error('no stream url');
+      return await cut(url, route.input);
+    } catch (e) {
+      failure = e;
+      warn('TIERLIST', `youtube route ${n + 1} of ${YT_ROUTES.length} failed for ${id}`, e.message.slice(0, 90));
+    }
+  }
+  throw failure;
+}
 
 const YT_PL_ID = /^[A-Za-z0-9_-]{10,80}$/;
 const plCounts = new Map();
@@ -778,7 +806,7 @@ function setupHandlers(io, socket, { getUser, getLoggedInUsername }) {
   return { handleDisconnect: leave };
 }
 
-module.exports = { setupHandlers, leaveById, audioProxy, searchAlbums, loadAlbum, resolveMp3, ytSearch, ytSearchAll, ytList, ytStreamUrl, ytFirstVideo, tmSearch, tmTemplate, withPages, COLORS, DEFAULT_COLOR };
+module.exports = { setupHandlers, leaveById, audioProxy, searchAlbums, loadAlbum, resolveMp3, ytSearch, ytSearchAll, ytList, ytStreamUrl, ytClip, ytFirstVideo, tmSearch, tmTemplate, withPages, COLORS, DEFAULT_COLOR };
 
 if (require.main === module) {
   (async () => {

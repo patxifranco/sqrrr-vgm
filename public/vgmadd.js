@@ -178,7 +178,6 @@ function pickTrack(i) {
   $('va-submit-msg').textContent = track.added ? 'Ya está en el VGM' : '';
   loading(`Cargando "${track.song}"...`);
   if (album.source === 'yt') ytLoad(track.ytId);
-  else if (album.source === 'up') { audio.src = `/vgmadd/upload/${track.up}`; audio.play().catch(() => {}); }
   else socket.emit('vaStream', { source: 'kh', page: track.page });
   renderMeta();
 }
@@ -199,7 +198,6 @@ socket.on('vaStreamUrl', ({ page, ytId, url }) => {
   renderMeta();
 });
 audio.addEventListener('canplay', () => { loading(null); if (track) status(track.song); });
-audio.addEventListener('error', () => { if (audio.src) { loading(null); status('No se puede reproducir ese archivo aquí'); } });
 socket.on('vaProgress', ({ message }) => { status(message); $('va-submit-msg').textContent = message; });
 socket.on('vaDone', ({ song, total }) => {
   busy = false;
@@ -262,28 +260,6 @@ $('va-results').addEventListener('click', e => {
   socket.emit('vaOpen', { source: src, id: c.dataset.id, kind: c.dataset.kind, title: hit.title, duration: hit.duration });
 });
 $('va-album-back').addEventListener('click', () => { media.pause(); show('results'); });
-$('va-up').addEventListener('click', () => $('va-file').click());
-let sending = null;
-$('va-file').addEventListener('change', () => {
-  sending = $('va-file').files[0];
-  $('va-file').value = '';
-  if (!sending) return;
-  loading(`Subiendo "${sending.name}"...`);
-  socket.emit('vaUpload', { name: sending.name, size: sending.size, type: sending.type });
-});
-socket.on('vaUploadTicket', async ({ ticket }) => {
-  const file = sending;
-  sending = null;
-  if (!file) return;
-  try {
-    const r = await fetch(`/vgmadd/upload/${ticket}`, { method: 'POST', body: file });
-    if (!r.ok) throw new Error(r.status);
-    socket.emit('vaOpen', { source: 'up', id: ticket });
-  } catch (e) {
-    loading(null);
-    status('No se pudo subir el archivo');
-  }
-});
 $('va-mine-btn').addEventListener('click', () => { $('va-q').value = ''; loading('Cargando...'); socket.emit('vaMine'); });
 $('va-lib-btn').addEventListener('click', () => { $('va-q').value = ''; show(libView); status('Listo'); });
 $('va-mine').addEventListener('click', e => {
@@ -466,7 +442,7 @@ $('va-dlg-ok').addEventListener('click', () => {
   renderMeta();
   closeDlg();
   $('va-submit-msg').textContent = 'Enviando...';
-  socket.emit('vaSubmit', { source: album.source, page: track.page, ytId: track.ytId, up: track.up, start: media.currentTime, game, song, aliases, cover: track.thumb || album.cover || '' });
+  socket.emit('vaSubmit', { source: album.source, page: track.page, ytId: track.ytId, start: media.currentTime, game, song, aliases, cover: track.thumb || album.cover || '' });
 });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !dlg.hidden) closeDlg(); });
 dlg.addEventListener('keydown', e => {
