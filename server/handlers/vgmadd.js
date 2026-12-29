@@ -68,7 +68,7 @@ function deriveSongs(names, game) {
 
 function ffmpegClip(url, start, out, lead = '', input = []) {
   return new Promise((resolve, reject) => {
-    const args = ['-y', '-loglevel', 'error', ...input, ...(start ? ['-ss', String(start)] : []), '-i', url, '-vn', '-t', String(CLIP),
+    const args = ['-y', '-loglevel', 'error', ...input, ...(start >= 10 ? ['-ss', String(start)] : []), '-i', url, ...(start > 0 && start < 10 ? ['-ss', String(start)] : []), '-vn', '-t', String(CLIP),
       '-af', `${lead}afade=t=out:st=${CLIP - FADE}:d=${FADE}`, '-ar', '44100', '-ac', '2', '-c:a', 'aac', '-b:a', '80k', '-movflags', '+faststart', out];
     const p = spawn(FFMPEG, args);
     let err = '';
