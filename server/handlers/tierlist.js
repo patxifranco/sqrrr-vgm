@@ -191,6 +191,9 @@ function ytdlp(args, timeout = 45000) {
   });
 }
 
+const YT_EMBED = ['--js-runtimes', 'node', '--extractor-args', 'youtube:player_client=web_embedded'];
+const ytPlayer = (args, timeout) => ytdlp([...YT_EMBED, ...args], timeout).catch(() => ytdlp(args, timeout));
+
 const YT_PL_ID = /^[A-Za-z0-9_-]{10,80}$/;
 const plCounts = new Map();
 async function ytPlaylistCount(id) {
@@ -283,7 +286,7 @@ async function ytSearchAll(q) {
 }
 
 async function ytList(url) {
-  const j = JSON.parse(await ytdlp([url, '--flat-playlist', '-J', '--playlist-end', '300']));
+  const j = JSON.parse(await ytPlayer([url, '--flat-playlist', '-J', '--playlist-end', '300']));
   const entries = j._type === 'playlist' ? (j.entries || []) : [j];
   return { title: j.title || 'YouTube', entries: entries.filter(e => e && e.id && YT_ID.test(e.id)).map(ytEntry) };
 }
@@ -294,7 +297,7 @@ async function ytStreamUrl(id) {
   if (c && c.expires > Date.now()) return c.url;
   let url, whole = false;
   for (let tries = 0; tries < YT_TRIES && !whole; tries++) {
-    url = (await ytdlp(['-f', 'bestaudio[ext=m4a]/bestaudio', '-g', `https://www.youtube.com/watch?v=${id}`])).trim().split('\n')[0];
+    url = (await ytPlayer(['-f', 'bestaudio[ext=m4a]/bestaudio/18', '-g', `https://www.youtube.com/watch?v=${id}`])).trim().split('\n')[0];
     if (!/^https:\/\//.test(url)) throw new Error('no stream url');
     whole = await ytWhole(url);
   }
@@ -305,12 +308,16 @@ async function ytStreamUrl(id) {
 }
 const YT_TRIES = 4;
 async function ytWhole(url) {
-  const size = Number((url.match(/[?&]clen=(\d+)/) || [])[1]);
-  if (!size) return true;
-  try {
-    const r = await fetch(url, { headers: { 'User-Agent': FETCH_OPTS.headers['User-Agent'], range: `bytes=${size - 2}-${size - 1}` }, signal: AbortSignal.timeout(10000) });
+  const get = async range => {
+    const r = await fetch(url, { headers: { 'User-Agent': FETCH_OPTS.headers['User-Agent'], range }, signal: AbortSignal.timeout(10000) });
     if (r.body) r.body.cancel().catch(() => {});
-    return r.status !== 403;
+    return r;
+  };
+  try {
+    const first = await get('bytes=0-1');
+    const size = Number((first.headers.get('content-range') || '').split('/')[1]);
+    if (first.status !== 206 || !size) return first.status < 400;
+    return (await get(`bytes=${size - 2}-${size - 1}`)).status < 400;
   } catch (e) {
     return true;
   }
