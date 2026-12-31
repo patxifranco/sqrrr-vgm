@@ -197,7 +197,7 @@ function setupHandlers(io, socket, { getLoggedInUsername, getUser, songs, addedS
   const sendMine = () => {
     const username = getLoggedInUsername();
     const admin = isAdmin(username);
-    const list = addedSongs.filter(s => admin || s.addedBy === username);
+    const list = addedSongs.filter(s => !s.minecraft && (admin || s.addedBy === username));
     socket.emit('vaMineList', { admin, songs: list.map(s => ({ id: s.id, song: s.song, game: s.game, aliases: s.aliases || [], cover: s.cover || '', start: s.start || 0, plays: s.plays || 0, attempts: s.attempts || 0, hits: s.hits || 0, timeSum: s.timeSum || 0, addedBy: s.addedBy, color: tl.COLORS[s.addedBy] || null })) });
   };
 
@@ -322,7 +322,7 @@ function setupHandlers(io, socket, { getLoggedInUsername, getUser, songs, addedS
         addSong(entry);
         gameInfo.fetchInfo(entry.game, entry.aliases);
         log('VGMADD', `${username} added "${songName}" (${gameName}) ${Math.round(size / 1024)} KB from ${source}`);
-        socket.emit('vaDone', { song: entry, total: songs.length });
+        socket.emit('vaDone', { song: entry, total: songs.filter(s => !s.minecraft).length });
         io.to(VGM_ROOM).emit('sqrrrMessage', { message: `${username} ha añadido una canción al VGM`, isBold: true });
       });
     } catch (e) { fail(/not a bot/.test(e.message) ? 'YouTube no deja descargar esa canción ahora. Prueba otra vez en un rato' : 'No se pudo añadir: ' + e.message, e); }
