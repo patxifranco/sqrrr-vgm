@@ -153,8 +153,11 @@ function nearlyRight(guess, answer) {
   return limit > 0 && !lacks(real, g) && !lacks(said, a) && slipCost(g, a) <= limit;
 }
 
+let everySong = () => [];
 function matchesSong(guess, song) {
-  return [song.game, ...(song.aliases || [])].some(name => checkGuess(guess, name) || nearlyRight(guess, name));
+  const names = one => [one.game, ...(one.aliases || [])];
+  if (names(song).some(name => checkGuess(guess, name))) return true;
+  return names(song).some(name => nearlyRight(guess, name)) && !everySong().some(other => names(other).some(name => checkGuess(guess, name)));
 }
 
 function getCloseGuessPercentage(guess, correctAnswer) {
@@ -1186,6 +1189,7 @@ function setupHandlers(io, socket, context) {
     getRandomSong,
     generateAudioToken
   } = context;
+  everySong = context.getSongs;
 
   socket.on('vgmCoverWrong', () => {
     const room = getCurrentRoom();
