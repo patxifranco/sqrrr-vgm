@@ -130,8 +130,31 @@ function closeHint(guess, answer) {
   return [...answer].map((ch, idx) => /^[a-z0-9]$/.test(fold(ch)) && !hit.has(idx) ? '*' : ch).join('');
 }
 
+function slipCost(a, b) {
+  const rows = Array.from({ length: a.length + 1 }, (_, i) => [i * 3, ...new Array(b.length).fill(0)]);
+  for (let j = 1; j <= b.length; j++) rows[0][j] = j * 3;
+  for (let i = 1; i <= a.length; i++) {
+    for (let j = 1; j <= b.length; j++) {
+      rows[i][j] = Math.min(rows[i - 1][j] + 3, rows[i][j - 1] + 3, rows[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 3));
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) rows[i][j] = Math.min(rows[i][j], rows[i - 2][j - 2] + 2);
+    }
+  }
+  return rows[a.length][b.length];
+}
+
+function nearlyRight(guess, answer) {
+  const words = text => normalizeText(text).split(' ').map(w => ROMAN[w] || w);
+  const said = words(guess), real = words(answer);
+  const g = said.join(''), a = real.join('');
+  if (g.includes('mairo') || g.replace(/\D/g, '') !== a.replace(/\D/g, '')) return false;
+  const letters = a.replace(/\d/g, '').length;
+  const limit = letters >= 9 ? 5 : letters >= 6 ? 3 : letters === 5 ? 2 : 0;
+  const lacks = (list, other) => list.some((_, i) => list.filter((_, j) => j !== i).join('') === other);
+  return limit > 0 && !lacks(real, g) && !lacks(said, a) && slipCost(g, a) <= limit;
+}
+
 function matchesSong(guess, song) {
-  return [song.game, ...(song.aliases || [])].some(name => checkGuess(guess, name));
+  return [song.game, ...(song.aliases || [])].some(name => checkGuess(guess, name) || nearlyRight(guess, name));
 }
 
 function getCloseGuessPercentage(guess, correctAnswer) {
@@ -2153,6 +2176,7 @@ module.exports = {
   getPlayerList,
   VGM_ROOM,
   checkGuess,
+  matchesSong,
   closeHint,
   getCloseGuessPercentage,
   normalizeText,
