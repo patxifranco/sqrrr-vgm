@@ -948,43 +948,53 @@ function submitGuess() {
       return;
     }
 
-    if (messageHistory.length === 0 || messageHistory[0] !== guess) {
-      messageHistory.unshift(guess);
-      if (messageHistory.length > MAX_MESSAGE_HISTORY) {
-        messageHistory.pop();
-      }
-    }
-    messageHistoryIndex = -1;
+    rememberGuess(guess);
 
     socket.emit('guess', guess);
     guessInput.value = '';
   }
 }
 
-guessInput.addEventListener('keydown', (e) => {
-  if (e.key === 'Enter') {
-    e.preventDefault();
-    submitGuess();
+function rememberGuess(guess) {
+  if (messageHistory.length === 0 || messageHistory[0] !== guess) {
+    messageHistory.unshift(guess);
+    if (messageHistory.length > MAX_MESSAGE_HISTORY) {
+      messageHistory.pop();
+    }
   }
-  else if ((e.key === 'ArrowUp' || e.key === 'Tab') && messageHistory.length > 0) {
+  messageHistoryIndex = -1;
+}
+
+function recallGuess(e, input) {
+  if (!input.value) messageHistoryIndex = -1;
+  if ((e.key === 'ArrowUp' || e.key === 'Tab') && messageHistory.length > 0) {
     e.preventDefault();
     if (messageHistoryIndex < messageHistory.length - 1) {
       messageHistoryIndex++;
-      guessInput.value = messageHistory[messageHistoryIndex];
-      guessInput.setSelectionRange(guessInput.value.length, guessInput.value.length);
+      input.value = messageHistory[messageHistoryIndex];
+      input.setSelectionRange(input.value.length, input.value.length);
     }
   }
   else if (e.key === 'ArrowDown' && messageHistory.length > 0) {
     e.preventDefault();
     if (messageHistoryIndex > 0) {
       messageHistoryIndex--;
-      guessInput.value = messageHistory[messageHistoryIndex];
-      guessInput.setSelectionRange(guessInput.value.length, guessInput.value.length);
+      input.value = messageHistory[messageHistoryIndex];
+      input.setSelectionRange(input.value.length, input.value.length);
     } else if (messageHistoryIndex === 0) {
       messageHistoryIndex = -1;
-      guessInput.value = '';
+      input.value = '';
     }
   }
+}
+vgmHoops.memory = { remember: rememberGuess, recall: recallGuess };
+
+guessInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    submitGuess();
+  }
+  else recallGuess(e, guessInput);
 });
 
 hintBtn.addEventListener('click', requestHint);

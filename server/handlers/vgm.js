@@ -179,7 +179,7 @@ function getCloseGuessPercentage(guess, correctAnswer) {
 }
 
 function generateHint(gameName) {
-  return gameName.trim().split(/\s+/).map(w => w[0].toUpperCase() + '*'.repeat(w.length - 1)).join(' ');
+  return gameName.trim().split(/\s+/).map(w => w[0].toUpperCase() + w.slice(1, 2) + '*'.repeat(Math.max(0, w.length - 2))).join(' ');
 }
 
 function createLobby(roomCode) {

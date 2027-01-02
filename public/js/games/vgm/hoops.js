@@ -528,9 +528,14 @@ export const vgmHoops = {
     const field = ask.querySelector('input');
     ask.addEventListener('submit', (event) => {
       event.preventDefault();
-      if (field.value.trim()) this.send('hoopGuess', field.value);
+      const guess = field.value.trim();
+      if (guess) {
+        this.memory?.remember(guess);
+        this.send('hoopGuess', guess);
+      }
       field.value = '';
     });
+    field.addEventListener('keydown', event => this.memory?.recall(event, field));
     stage.append(dim, box);
     const tray = box.querySelector('.hoops-court');
     origin = { x: box.offsetLeft + tray.offsetLeft + tray.clientLeft, y: box.offsetTop + tray.offsetTop + tray.clientTop };
